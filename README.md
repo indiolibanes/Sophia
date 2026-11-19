@@ -35,6 +35,10 @@ See [Architecture](docs/ARCHITECTURE.md) for the scene clock contract, asset bou
 - R2/CDN publication and consumer integration require explicit approval for the **exact** export and revision.
 - No automatic merge, deployment, production asset replacement, or changes to `portfolio/main`.
 
+## Delivery candidates
+
+[Delivery Optimization R1](docs/DELIVERY_OPTIMIZATION_R1.md) includes the private Methods preview, production notes and transfer budgets. It records the review required before a portfolio integration.
+
 ## Local validation
 
 Run the dependency-free clock tests from the repository root.
