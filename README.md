@@ -30,7 +30,7 @@ Os diretórios de código e recursos descritos nesses documentos são **proposto
 ## Regras de segurança e publicação
 
 - Repositório privado não significa que um asset ficará privado **depois** de enviado ao navegador.
-- GLBs canônicos, `.blend`, texturas-fonte, referências privadas e binários não são publicados/copied automaticamente.
+- GLBs canônicos, `.blend`, texturas-fonte, referências privadas e binários não são publicados nem copiados automaticamente.
 - Não copiar conteúdos do `portfolio/public/` para cá por conveniência: primeiro verificar origem, direitos, integridade e se são realmente derivados distribuíveis.
 - Publicação de exports para R2/CDN ou incorporação no portfólio exige autorização explícita e revisão da versão exata.
 - Nenhum push para `portfolio/main`, merge automático, substituição de modelos ou deploy de produção.
