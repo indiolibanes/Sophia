@@ -1,0 +1,36 @@
+# Never commit credentials, local configuration or private working inputs by default.
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+build/
+.astro/
+.cache/
+.DS_Store
+
+# Private source and temporary work. A future deliberate asset policy may change these rules.
+input/
+private/
+staging/
+work-in-progress/
+*.blend
+*.blend1
+*.fbx
+*.obj
+*.usd
+*.usdz
+*.stl
+*.glb
+*.gltf
+*.bin
+
+# Media exports must be explicitly reviewed before versioning or distribution.
+*.webp
+*.png
+*.jpg
+*.jpeg
+*.mp4
+*.mov
+*.zip
+*.7z
