@@ -2,7 +2,7 @@
 
 **Sophia's private development laboratory** — a home for the character, her animation systems, expressions, interactive experiences, and reusable assets. The [Horologiarius portfolio](https://github.com/indiolibanes/portfolio) is a consumer of approved releases, not the source of truth for Sophia's development.
 
-> **Foundation status — November 19, 2026:** this repository currently contains architectural documentation and an initial inventory. The canonical GLBs, Blender projects, original WebPs, and production runtime have **not** been migrated as part of this foundation. Written specifications are not proof of an implemented or visually approved feature.
+> **R0 status:** this repository contains the audited architecture, a sample asset manifest, and a tested standalone scene clock. Canonical assets and the production runtime remain with their current custodians. Visual acceptance for the existing experiences is tracked separately.
 
 ## Purpose
 
@@ -19,13 +19,13 @@ Develop Sophia independently from the portfolio's publication cycle. Model revis
 | Methods / Scientist | Presentation and laboratory sequences | Implementations remain in the portfolio |
 | Detective | Error-page character and secret runner game | Implementation remains in the portfolio |
 
-See [Character identity](docs/IDENTITY.md) and the [source inventory](docs/INVENTORY.md).
+See [Character identity](docs/IDENTITY.md), the [R0 migration audit](docs/MIGRATION_AUDIT_R0.md), and the [binary inventory](docs/BINARY_INVENTORY_R0.md).
 
 ## Architecture
 
 The intended boundaries are **private source assets**, **reusable animation/runtime logic**, **individual experiences**, and **approved distributable exports**. WebP/SVG presentations can run independently from WebGL; 3D scenes should load on demand, with accessible fallbacks.
 
-See [Architecture](docs/ARCHITECTURE.md). The directory tree proposed there is **not yet implemented**. Do not invent packages, demos, or releases solely to match a document.
+See [Architecture](docs/ARCHITECTURE.md) for the scene clock contract, asset boundaries, and the procedure for a future portfolio PR.
 
 ## Privacy and release policy
 
@@ -35,13 +35,15 @@ See [Architecture](docs/ARCHITECTURE.md). The directory tree proposed there is *
 - R2/CDN publication and consumer integration require explicit approval for the **exact** export and revision.
 - No automatic merge, deployment, production asset replacement, or changes to `portfolio/main`.
 
-## Next steps
+## Local validation
 
-1. Reconcile the [inventory](docs/INVENTORY.md) with files that are actually accessible.
-2. Follow the [Work migration handoff](docs/WORK_MIGRATION_PROMPT.md) for preflight and a minimal isolated extraction.
-3. Run technical, visual, accessibility, and mobile checks before integrating any result into a consumer.
+Run the dependency-free clock tests from the repository root.
 
-**There is no installable SDK, runnable demo, or approved release in this foundation yet.**
+```sh
+node --test tests/active-scene-clock.test.mjs
+```
+
+The [reproduction steps](docs/ARCHITECTURE.md#reproduce-the-source-comparison) compare the module with the pinned portfolio implementation. The [audit](docs/MIGRATION_AUDIT_R0.md#acceptance-gates) records the results and remaining QA.
 
 ## Language policy
 
