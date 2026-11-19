@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sophia Methods preview</title>
+  <style>
+    :root { color-scheme: dark; font: 1rem/1.55 system-ui, sans-serif; background: #18221f; color: #f1f5ed; }
+    main { max-width: 42rem; padding: 2rem 1rem; margin: 0 auto; }
+    h1 { line-height: 1.15; }
+    .media { width: min(100%, 480px); aspect-ratio: 32 / 23; background: #35483c; border-radius: .5rem; overflow: hidden; }
+    img, video { width: 100%; height: 100%; object-fit: contain; }
+    [hidden] { display: none; }
+    button { margin-top: 1rem; min-height: 44px; padding: .5rem .85rem; font: inherit; }
+    button:focus-visible { outline: 3px solid #f7d57f; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Sophia Methods preview</h1>
+    <p>Compare the static poster and the 20-second transparent scene.</p>
+    <div class="media" role="img" aria-label="Sophia in academic dress presents beside a projection screen.">
+      <img id="scene" src="../../assets/candidates/methods-r4/methods-poster.webp" width="480" height="345"
+        alt="" decoding="async">
+      <video id="video" muted loop playsinline preload="none" hidden aria-hidden="true"></video>
+    </div>
+    <button id="webm" type="button" aria-pressed="false">Play WebM</button>
+    <button id="webp" type="button" aria-pressed="false">Play WebP</button>
+    <p id="status" role="status">Static poster.</p>
+  </main>
+  <script>
+    const scene = document.querySelector('#scene');
+    const video = document.querySelector('#video');
+    const webm = document.querySelector('#webm');
+    const webp = document.querySelector('#webp');
+    const status = document.querySelector('#status');
+    const poster = scene.getAttribute('src');
+    const prefix = '../../assets/candidates/methods-r4/methods-loop-';
+    const small = matchMedia('(max-width: 600px)');
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const data = matchMedia('(prefers-reduced-data: reduce)');
+    const connection = navigator.connection;
+    let playing = null;
+    let request = 0;
+
+    function showPoster(message = 'Static poster.') {
+      request += 1;
+      playing = null;
+      video.hidden = true;
+      video.pause();
+      if (video.hasAttribute('src')) {
+        video.removeAttribute('src');
+        video.load();
+      }
+      scene.hidden = false;
+      scene.src = poster;
+      webm.setAttribute('aria-pressed', 'false');
+      webp.setAttribute('aria-pressed', 'false');
+      status.textContent = message;
+    }
+
+    function syncPolicy() {
+      const blocked = motion.matches || data.matches || !!connection?.saveData;
+      webm.disabled = webp.disabled = blocked;
+      if (blocked) showPoster('Static poster. Reduced motion or data saving is active.');
+      else if (document.hidden || !playing) showPoster();
+    }
+
+    webm.addEventListener('click', async () => {
+      if (webm.disabled || document.hidden) return;
+      const stop = playing === 'webm';
+      showPoster();
+      if (stop) return;
+      const token = request;
+      const width = small.matches ? 320 : 480;
+      playing = 'webm';
+      webm.setAttribute('aria-pressed', 'true');
+      video.src = prefix + width + '.webm';
+      try {
+        await video.play();
+      } catch {
+        if (request === token) showPoster('WebM unavailable. Showing the static poster.');
+        return;
+      }
+      if (request !== token) return;
+      video.hidden = false;
+      scene.hidden = true;
+      status.textContent = `WebM playing at ${width}px. Press Play WebM again to stop.`;
+    });
+
+    webp.addEventListener('click', () => {
+      if (webp.disabled || document.hidden) return;
+      const stop = playing === 'webp';
+      showPoster();
+      if (stop) return;
+      playing = 'webp';
+      webp.setAttribute('aria-pressed', 'true');
+      scene.src = prefix + '320.webp';
+      status.textContent = 'WebP playing at 320px. Press Play WebP again to stop.';
+    });
+
+    scene.addEventListener('error', () => {
+      if (playing === 'webp') showPoster('WebP unavailable. Showing the static poster.');
+    });
+    video.addEventListener('error', () => {
+      if (playing === 'webm') showPoster('WebM unavailable. Showing the static poster.');
+    });
+    motion.addEventListener('change', syncPolicy);
+    data.addEventListener('change', syncPolicy);
+    connection?.addEventListener?.('change', syncPolicy);
+    document.addEventListener('visibilitychange', syncPolicy);
+    syncPolicy();
+  </script>
+</body>
+</html>

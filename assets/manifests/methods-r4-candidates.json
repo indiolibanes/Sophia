@@ -1,0 +1,82 @@
+[
+  {
+    "id": "sophia.methods.r4.poster",
+    "revision": "r4-delivery-r1",
+    "path": "assets/candidates/methods-r4/methods-poster.webp",
+    "sha256": "85c0bac67bcc55a7f01059cf4a1f02712a1e8778152e14375e8b6e36c86681d6",
+    "source": {
+      "filename": "Sophia_Metodo_R4_Cena_Transparente.webp",
+      "sha256": "e7e00dddc57ffa276b1434d750884ef019f47257f1f728b9908bb5cfabaa7bd7"
+    },
+    "format": "WebP",
+    "width": 480,
+    "height": 345,
+    "bytes": 20878,
+    "frames": 1,
+    "duration_ms": null,
+    "distribution": "private-review",
+    "license_status": "PENDING_PUBLIC_DISTRIBUTION_REVIEW",
+    "qa_status": "CPU_DECODE_PASS_BROWSER_AND_ARTISTIC_REVIEW_PENDING",
+    "approved_for_publication": false
+  },
+  {
+    "id": "sophia.methods.r4.webm-320",
+    "revision": "r4-delivery-r1",
+    "path": "assets/candidates/methods-r4/methods-loop-320.webm",
+    "sha256": "7bf8fba4b787057c0294cbb656bfe2d67e09bbb952f6c40d04d33749326a07ec",
+    "source": {
+      "filename": "Sophia_Metodo_R4_Cena_Transparente.webp",
+      "sha256": "e7e00dddc57ffa276b1434d750884ef019f47257f1f728b9908bb5cfabaa7bd7"
+    },
+    "format": "WebM/VP9 with alpha",
+    "width": 320,
+    "height": 230,
+    "bytes": 286966,
+    "frames": 120,
+    "duration_ms": 20000,
+    "distribution": "private-review",
+    "license_status": "PENDING_PUBLIC_DISTRIBUTION_REVIEW",
+    "qa_status": "CPU_DECODE_PASS_BROWSER_AND_ARTISTIC_REVIEW_PENDING",
+    "approved_for_publication": false
+  },
+  {
+    "id": "sophia.methods.r4.webm-480",
+    "revision": "r4-delivery-r1",
+    "path": "assets/candidates/methods-r4/methods-loop-480.webm",
+    "sha256": "5527ebd6a4511dab391ac2da1612efb4738f2b68e3ed6543fb4a6ef3d0027504",
+    "source": {
+      "filename": "Sophia_Metodo_R4_Cena_Transparente.webp",
+      "sha256": "e7e00dddc57ffa276b1434d750884ef019f47257f1f728b9908bb5cfabaa7bd7"
+    },
+    "format": "WebM/VP9 with alpha",
+    "width": 480,
+    "height": 345,
+    "bytes": 505039,
+    "frames": 120,
+    "duration_ms": 20000,
+    "distribution": "private-review",
+    "license_status": "PENDING_PUBLIC_DISTRIBUTION_REVIEW",
+    "qa_status": "CPU_DECODE_PASS_BROWSER_AND_ARTISTIC_REVIEW_PENDING",
+    "approved_for_publication": false
+  },
+  {
+    "id": "sophia.methods.r4.webp-320",
+    "revision": "r4-delivery-r1",
+    "path": "assets/candidates/methods-r4/methods-loop-320.webp",
+    "sha256": "97e8cf44a9c5c4ffb9d4eb33cc0f4cdd808e78f508e22b2498e583e2da738d1b",
+    "source": {
+      "filename": "Sophia_Metodo_R4_Cena_Transparente.webp",
+      "sha256": "e7e00dddc57ffa276b1434d750884ef019f47257f1f728b9908bb5cfabaa7bd7"
+    },
+    "format": "WebP with alpha",
+    "width": 320,
+    "height": 230,
+    "bytes": 835660,
+    "frames": 120,
+    "duration_ms": 20000,
+    "distribution": "private-review",
+    "license_status": "PENDING_PUBLIC_DISTRIBUTION_REVIEW",
+    "qa_status": "CPU_DECODE_PASS_BROWSER_AND_ARTISTIC_REVIEW_PENDING",
+    "approved_for_publication": false
+  }
+]
