@@ -2,6 +2,8 @@
 
 Prepared November 19, 2026 from earlier project decisions and **read-only inspection of `indiolibanes/portfolio/main`**. A listed path is an observed source or reference, **not** a file copied into this repository or an approved release.
 
+For verified commits, current consumers, and digest evidence, use the [R0 migration audit](MIGRATION_AUDIT_R0.md) and the [R0 binary inventory](BINARY_INVENTORY_R0.md). The entries below preserve the foundation handoff.
+
 ## Text and code verified in the portfolio
 
 | Portfolio path | Known purpose | Migration status |
