@@ -1,0 +1,58 @@
+[
+  {
+    "id": "sophia.film.sound-edition.full-hd",
+    "revision": "sound-edition-20261119",
+    "bytes": 106318015,
+    "sha256": "a0aba54d50b56da1b505ab6e80f2d1af4e4a9a556126f238655511e6c34be24c",
+    "format": "MP4 / H.264 and AAC",
+    "width": 1920,
+    "height": 1080,
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "FULL_DECODE_PASS",
+    "approved_for_publication": false,
+    "source": {
+      "filename": "The_Future_Began_in_the_Margins_Sound_Edition_1080p.mp4",
+      "review_url": "https://chatgpt.com/library?file_id=libfile_dfd4561b7d508191972e33bdf69940bf&account_id=personal"
+    },
+    "duration_ms": 126000,
+    "frames": 3024
+  },
+  {
+    "id": "sophia.film.sound-edition.mobile",
+    "revision": "sound-edition-20261119",
+    "bytes": 27690338,
+    "sha256": "c1b8160f07e1259a18d0e3a7d7eb2cfed5f28fda4abd81ef8d6bf1d050997c9f",
+    "format": "MP4 / H.264 and AAC",
+    "width": 1280,
+    "height": 720,
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "FULL_DECODE_PASS",
+    "approved_for_publication": false,
+    "source": {
+      "filename": "The_Future_Began_in_the_Margins_Sound_Edition_720p_Mobile.mp4",
+      "review_url": "https://chatgpt.com/library?file_id=libfile_b937b7d830c08191a1ddf46031ca6182&account_id=personal"
+    },
+    "duration_ms": 126000,
+    "frames": 3024
+  },
+  {
+    "id": "sophia.film.sound-edition.poster",
+    "revision": "sound-edition-20261119",
+    "bytes": 31476,
+    "sha256": "835ad82937005f5545e8d0ba0762956c0eff888885434d51a6922bc9167985c8",
+    "format": "WebP",
+    "width": 640,
+    "height": 360,
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "IMAGE_DECODE_PASS",
+    "approved_for_publication": false,
+    "path": "assets/candidates/film/sophia-pale-blue-dot-poster.webp",
+    "source": {
+      "file": "sound-edition.full-hd",
+      "time_s": 108.56
+    }
+  }
+]
