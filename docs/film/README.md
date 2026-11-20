@@ -1,5 +1,8 @@
 # The Future Began in the Margins
 
+See the [current Concept Pilot](CONCEPT_PILOT.md) for the latest review cuts,
+Gemini takes, and Recreation Deck handoff.
+
 The Sound Edition runs 2:06. It includes the notebook, construction of the
 Eclipse Runner, launch, the atmospheric ascent, and the fold. It ends before a
 destination is revealed.

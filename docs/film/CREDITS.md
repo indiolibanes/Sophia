@@ -31,3 +31,16 @@
 
 The edition mixes excerpts of these performances with project sound effects.
 Recording rights statements apply to the corresponding recordings.
+
+## Concept Pilot cutscenes
+
+- **Concept Pilot direction and take selection** — Kauê Alencar.
+- **Orbit Reading and Recreation Deck: Drift** — owner-directed Gemini takes.
+  The pilot uses their picture, with editorial telemetry in Orbit Reading.
+- **Recreation Deck set, brass ball and catch motion guide** — Sophia project
+  assets assembled and animated in Blender for this pilot. The guide is an
+  editorial placeholder for Scene 03.
+- **Editing and handoff preparation** — Codex for the Sophia project.
+
+See the [Concept Pilot manifest](../../assets/manifests/sophia-film-concept-pilot.json)
+for exact source identifiers. Publication review for these versions is pending.
