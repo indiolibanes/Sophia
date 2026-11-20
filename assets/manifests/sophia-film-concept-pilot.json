@@ -1,0 +1,303 @@
+[
+  {
+    "id": "sophia.film.concept-pilot.master",
+    "revision": "concept-pilot-v7-20261120",
+    "bytes": 117900532,
+    "sha256": "006d4e3be0c0f156e5a47b759fe21e094491b8cabaab54f58c33efb65805744a",
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "FULL_DECODE_PASS",
+    "approved_for_publication": false,
+    "format": "MP4 / H.264 and AAC",
+    "width": 1920,
+    "height": 1080,
+    "fps": "24/1",
+    "frames": 3114,
+    "duration_ms": 129750,
+    "source": {
+      "filename": "The_Future_Began_in_the_Margins_Concept_Pilot_1080p.mp4",
+      "review_url": "https://chatgpt.com/library?file_id=libfile_45dfb17b9d7881919e92d8f121019207&account_id=personal",
+      "library_version": 7,
+      "shots_frames": {
+        "orbit_reading": [
+          2064,
+          2256
+        ],
+        "rec_deck_drift": [
+          2427,
+          2607
+        ],
+        "rec_deck_catch_placeholder": [
+          2607,
+          2751
+        ]
+      }
+    }
+  },
+  {
+    "id": "sophia.film.concept-pilot.mobile",
+    "revision": "concept-pilot-v7-20261120",
+    "bytes": 36535661,
+    "sha256": "e58479f72628cea77688037e6d87fd9391fcbf69ff500ed3fec8d329d1a87381",
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "FULL_DECODE_PASS",
+    "approved_for_publication": false,
+    "format": "MP4 / H.264 and AAC",
+    "width": 1280,
+    "height": 720,
+    "fps": "24/1",
+    "frames": 3114,
+    "duration_ms": 129750,
+    "source": {
+      "filename": "The_Future_Began_in_the_Margins_Concept_Pilot_720p_Mobile.mp4",
+      "review_url": "https://chatgpt.com/library?file_id=libfile_64c2e18243a08191841b70a1e1034543&account_id=personal",
+      "library_version": 7,
+      "shots_frames": {
+        "orbit_reading": [
+          2064,
+          2256
+        ],
+        "rec_deck_drift": [
+          2427,
+          2607
+        ],
+        "rec_deck_catch_placeholder": [
+          2607,
+          2751
+        ]
+      }
+    }
+  },
+  {
+    "id": "sophia.film.concept-pilot.orbit-reading-take",
+    "revision": "concept-pilot-v7-20261120",
+    "bytes": 3253746,
+    "sha256": "59c07f0b562c1b77ccd1eaa8eef0a7c738c1ea75b80d5ac3ca8088afa0de48a2",
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "PICTURE_DECODE_PASS",
+    "approved_for_publication": false,
+    "format": "MP4 / H.264 and AAC",
+    "width": 1280,
+    "height": 720,
+    "fps": "24/1",
+    "frames": 192,
+    "duration_ms": 8000,
+    "source": {
+      "filename": "1000066651.mp4",
+      "review_url": "https://chatgpt.com/library?file_id=libfile_f124163d6d508191ad2daf0c7db3c93a&account_id=personal",
+      "library_version": 0,
+      "origin": "Owner-directed Gemini take",
+      "used_source_frames": [
+        0,
+        192
+      ]
+    }
+  },
+  {
+    "id": "sophia.film.concept-pilot.rec-deck-drift-take",
+    "revision": "concept-pilot-v7-20261120",
+    "bytes": 4025162,
+    "sha256": "57d6b2fb00ea9f0273af7edc95cdbba75584b7d96480adf773289e3aac3ca29b",
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "PICTURE_DECODE_PASS",
+    "approved_for_publication": false,
+    "format": "MP4 / H.264 and AAC",
+    "width": 1280,
+    "height": 720,
+    "fps": "24/1",
+    "frames": 240,
+    "duration_ms": 10000,
+    "source": {
+      "filename": "1000066652.mp4",
+      "review_url": "https://chatgpt.com/library?file_id=libfile_b809a3d849188191b27711593cc23999&account_id=personal",
+      "library_version": 0,
+      "origin": "Owner-directed Gemini take",
+      "used_source_frames": [
+        0,
+        180
+      ]
+    }
+  },
+  {
+    "id": "sophia.film.concept-pilot.rec-deck-opening",
+    "revision": "concept-pilot-v7-20261120",
+    "bytes": 2034390,
+    "sha256": "25ee82f9bc17a9e9b178c4fdfdfc090c04690425b2dc47d8db1b432d6a8b03e6",
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "IMAGE_DECODE_PASS",
+    "approved_for_publication": false,
+    "format": "PNG",
+    "width": 1920,
+    "height": 1080,
+    "alpha": false,
+    "source": {
+      "filename": "03_Rec_Deck_Handoff_1080p.png",
+      "review_url": "https://chatgpt.com/library?file_id=libfile_1b57e24a19fc81919cda8d952623cb69&account_id=personal",
+      "library_version": 0,
+      "master_frame": 2606
+    }
+  },
+  {
+    "id": "sophia.film.concept-pilot.blue-uniform-detail",
+    "revision": "concept-pilot-v7-20261120",
+    "bytes": 585879,
+    "sha256": "032daba5a4ff019f34c94c6ca7a747eb29c84e01ac84dca153b4e409d9a7a963",
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "IMAGE_DECODE_PASS",
+    "approved_for_publication": false,
+    "format": "PNG",
+    "width": 852,
+    "height": 874,
+    "alpha": false,
+    "source": {
+      "filename": "03_Sophia_Blue_Uniform_Detail.png",
+      "review_url": "https://chatgpt.com/library?file_id=libfile_b9a36b27039081918566d7ab87e9d1aa&account_id=personal",
+      "library_version": 0,
+      "source_id": "sophia.film.concept-pilot.rec-deck-opening"
+    }
+  },
+  {
+    "id": "sophia.film.concept-pilot.rec-deck-catch-guide",
+    "revision": "concept-pilot-v7-20261120",
+    "bytes": 10845644,
+    "sha256": "ba8fff691d839e6c0dce4f0c315718a1a0dcec4e6512eab746d667f811846dbf",
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "FULL_DECODE_PASS",
+    "approved_for_publication": false,
+    "format": "MP4 / H.264",
+    "width": 1920,
+    "height": 1080,
+    "fps": "24/1",
+    "frames": 144,
+    "duration_ms": 6000,
+    "source": {
+      "filename": "03_Rec_Deck_Catch_Guide_1080p.mp4",
+      "review_url": "https://chatgpt.com/library?file_id=libfile_5b426cadfa8c8191bd6dd8d73eb36de4&account_id=personal",
+      "library_version": 0,
+      "origin": "Blender motion guide; wardrobe reference is the Gemini still"
+    }
+  },
+  {
+    "id": "sophia.film.concept-pilot.brass-ball-reference",
+    "revision": "concept-pilot-v7-20261120",
+    "bytes": 535895,
+    "sha256": "4c52b5c3eaccf5d6fc756ba0a335b6cbe526f43cbee6a3e3828a5b6e284c71d5",
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "IMAGE_DECODE_PASS",
+    "approved_for_publication": false,
+    "format": "PNG",
+    "width": 800,
+    "height": 800,
+    "alpha": true,
+    "source": {
+      "filename": "02_Brass_Ball.png",
+      "review_url": "https://chatgpt.com/library?file_id=libfile_d06adc3261ec81919b3bc1c981a38ba0&account_id=personal",
+      "library_version": 0,
+      "origin": "Blender project prop render"
+    }
+  },
+  {
+    "id": "sophia.film.concept-pilot.orbit-reading-still",
+    "revision": "concept-pilot-v7-20261120",
+    "bytes": 20388,
+    "sha256": "66f951a5982e3d6bcdde993510aeb357ad5eb9c004986bc5c6809221d9c0437b",
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "IMAGE_DECODE_PASS",
+    "approved_for_publication": false,
+    "format": "WEBP",
+    "width": 640,
+    "height": 360,
+    "alpha": false,
+    "source": {
+      "filename": "01-orbit-reading.webp",
+      "source_id": "sophia.film.concept-pilot.orbit-reading-take",
+      "requested_seek_seconds": 0.42
+    },
+    "path": "assets/candidates/film/concept-pilot/01-orbit-reading.webp"
+  },
+  {
+    "id": "sophia.film.concept-pilot.rec-deck-drift-still",
+    "revision": "concept-pilot-v7-20261120",
+    "bytes": 18196,
+    "sha256": "50ad1ffdbf365a9ea46c6cf143db769695dbb609cf05d4abb3feb3c8f91d021d",
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "IMAGE_DECODE_PASS",
+    "approved_for_publication": false,
+    "format": "WEBP",
+    "width": 640,
+    "height": 360,
+    "alpha": false,
+    "source": {
+      "filename": "02-rec-deck-drift.webp",
+      "source_id": "sophia.film.concept-pilot.rec-deck-drift-take",
+      "requested_seek_seconds": 4.75
+    },
+    "path": "assets/candidates/film/concept-pilot/02-rec-deck-drift.webp"
+  },
+  {
+    "id": "sophia.film.concept-pilot.rec-deck-opening-webp",
+    "revision": "concept-pilot-v7-20261120",
+    "bytes": 19262,
+    "sha256": "c7a381e48a56f3fadae87b46508cc542a5735441243c54117b628348439c81b1",
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "IMAGE_DECODE_PASS",
+    "approved_for_publication": false,
+    "format": "WEBP",
+    "width": 640,
+    "height": 360,
+    "alpha": false,
+    "source": {
+      "filename": "03-rec-deck-handoff.webp",
+      "source_id": "sophia.film.concept-pilot.rec-deck-opening"
+    },
+    "path": "assets/candidates/film/concept-pilot/03-rec-deck-handoff.webp"
+  },
+  {
+    "id": "sophia.film.concept-pilot.blue-uniform-webp",
+    "revision": "concept-pilot-v7-20261120",
+    "bytes": 15652,
+    "sha256": "f86e7b0ed93dbb387cf32a90cc22cec918763541cbd5e90984af7307cb75b143",
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "IMAGE_DECODE_PASS",
+    "approved_for_publication": false,
+    "format": "WEBP",
+    "width": 419,
+    "height": 430,
+    "alpha": false,
+    "source": {
+      "filename": "03-sophia-blue-uniform.webp",
+      "source_id": "sophia.film.concept-pilot.blue-uniform-detail"
+    },
+    "path": "assets/candidates/film/concept-pilot/03-sophia-blue-uniform.webp"
+  },
+  {
+    "id": "sophia.film.concept-pilot.brass-ball-webp",
+    "revision": "concept-pilot-v7-20261120",
+    "bytes": 6048,
+    "sha256": "763fda2618712b396802a254a1a27d3872d423e279ca8aa7b93c2b40ff152e46",
+    "distribution": "private-review",
+    "license_status": "SEE_FILM_CREDITS_PUBLICATION_REVIEW_PENDING",
+    "qa_status": "IMAGE_DECODE_PASS",
+    "approved_for_publication": false,
+    "format": "WEBP",
+    "width": 320,
+    "height": 320,
+    "alpha": true,
+    "source": {
+      "filename": "rec-deck-brass-ball.webp",
+      "source_id": "sophia.film.concept-pilot.brass-ball-reference"
+    },
+    "path": "assets/candidates/film/concept-pilot/rec-deck-brass-ball.webp"
+  }
+]
