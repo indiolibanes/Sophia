@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="description" content="An interactive night launch with the Eclipse Runner." />
+    <title>Sophia Journey</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="immersive" data-sophia-immersive data-astronaut-url="./assets/rocket.glb" data-audio-dir="./assets/audio/">
+      <div class="immersive__stage" data-stage role="region" tabindex="0"
+        aria-label="3D launchpad camera"
+        aria-describedby="immersive-camera-help"></div>
+      <section class="immersive__intro" data-intro aria-labelledby="immersive-question">
+        <div class="immersive__intro-card">
+          <h1 id="immersive-question" lang="en">ARE YOU READY TO START A NEW JOURNEY?</h1>
+          <div class="immersive__decision">
+            <button type="button" data-intro-start disabled lang="en">YES</button>
+            <button type="button" data-intro-no lang="en">NO</button>
+          </div>
+          <p class="immersive__choice-status" data-choice-status role="status"></p>
+        </div>
+      </section>
+      <p class="immersive__camera-help" id="immersive-camera-help" data-camera-help>Drag or use the arrow keys to orbit</p>
+      <div class="immersive__launch-hud" data-launch-hud hidden aria-live="polite" aria-atomic="true" role="status">
+        <span class="immersive__launch-label" data-countdown-label lang="en">COUNTDOWN</span>
+        <strong class="immersive__countdown" data-countdown></strong>
+      </div>
+      <div class="immersive__flight-tools">
+        <p class="immersive__audio-status" data-audio-status role="status"></p>
+        <div class="immersive__playback" data-playback hidden>
+          <button type="button" data-pause aria-pressed="false">Pause</button>
+          <button type="button" data-replay>Replay</button>
+          <button type="button" data-camera-reset>Auto camera</button>
+        </div>
+      </div>
+      <div class="immersive__navigation">
+        <button class="immersive__mute" type="button" data-mute aria-pressed="false">Mute audio</button>
+      </div>
+      <p class="immersive__status" data-status role="status">Loading the Eclipse Runner…</p>
+      <button class="immersive__retry" type="button" data-retry hidden>Retry</button>
+      <noscript><p class="immersive__nojs">Enable JavaScript to explore the launch in 3D.</p></noscript>
+    </main>
+    <script type="module" src="./src/sophia-immersive-runtime.ts"></script>
+  </body>
+</html>
