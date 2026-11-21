@@ -9,13 +9,21 @@ export function createLaunchAudio(report:(message:string)=>void, audioDir?:URL) 
  function play(buffer:AudioBuffer,bus:AudioNode,when:number){if(!ctx||disposed)return null;const source=ctx.createBufferSource();source.buffer=buffer;source.connect(bus);sources.add(source);source.onended=()=>{source.disconnect();sources.delete(source);};source.start(Math.max(ctx.currentTime,when));return source;}
  function unlock(){
   if(disposed)return;
-  if(!ctx){try{ctx=new AudioContext();master=ctx.createGain();master.gain.value=muted?0:.55;const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=8;master.connect(limiter).connect(ctx.destination);engineBus=ctx.createGain();engineBus.gain.value=0;voiceBus=ctx.createGain();engineBus.connect(master);voiceBus.gain.value=.85;voiceBus.connect(master);
-    const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=5000; // Engine bus kept separate from intelligible voice.
-    engineBus.disconnect();engineBus.connect(filter).connect(master);
-    ventBus=ctx.createGain();ventBus.gain.value=0;const ventFilter=ctx.createBiquadFilter();ventFilter.type='highpass';ventFilter.frequency.value=1600;ventBus.connect(ventFilter).connect(master);
-    noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);let seed=4173;const data=noise.getChannelData(0);for(let i=0;i<data.length;i++){seed=(seed*1664525+1013904223)>>>0;data[i]=(seed/4294967296*2-1)*.5;}
-    void Promise.all(['engine','5','4','3','2','1','0'].map(load));
-   }catch{failed=true;notice('Audio is unavailable in this browser.');return;}}
+  if(!ctx){let next:AudioContext|null=null;
+   try{
+    next=new AudioContext();
+    const mainBus=next.createGain();mainBus.gain.value=muted?0:.55;
+    const limiter=next.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=8;mainBus.connect(limiter).connect(next.destination);
+    const engineGain=next.createGain();engineGain.gain.value=0;
+    const voiceGain=next.createGain();voiceGain.gain.value=.85;voiceGain.connect(mainBus);
+    const filter=next.createBiquadFilter();filter.type='lowpass';filter.frequency.value=5000; // Engine bus kept separate from intelligible voice.
+    engineGain.connect(filter).connect(mainBus);
+    const ventGain=next.createGain();ventGain.gain.value=0;const ventFilter=next.createBiquadFilter();ventFilter.type='highpass';ventFilter.frequency.value=1600;ventGain.connect(ventFilter).connect(mainBus);
+    const buffer=next.createBuffer(1,next.sampleRate,next.sampleRate);let seed=4173;const data=buffer.getChannelData(0);for(let i=0;i<data.length;i++){seed=(seed*1664525+1013904223)>>>0;data[i]=(seed/4294967296*2-1)*.5;}
+    // Publish only a complete graph: update(), reset() and dispose() assume every bus exists once ctx is set.
+    ctx=next;master=mainBus;engineBus=engineGain;voiceBus=voiceGain;ventBus=ventGain;noise=buffer;
+   }catch{try{void next?.close().catch(()=>{});}catch{}failed=true;notice('Audio is unavailable in this browser.');return;}
+   void Promise.all(['engine','5','4','3','2','1','0'].map(load));}
   void ctx.resume().catch(()=>notice('Choose Unmute audio to hear the launch.'));
   if(!whooshDone&&noise){whooshDone=true;const gain=ctx.createGain(),filter=ctx.createBiquadFilter();filter.type='bandpass';filter.frequency.setValueAtTime(350,ctx.currentTime);filter.frequency.exponentialRampToValueAtTime(4000,ctx.currentTime+.8);gain.gain.setValueAtTime(.001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.12,ctx.currentTime+.65);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.95);gain.connect(filter).connect(master);const source=play(noise,gain,ctx.currentTime);if(source)source.onended=()=>{source.disconnect();gain.disconnect();filter.disconnect();sources.delete(source);};}
  }

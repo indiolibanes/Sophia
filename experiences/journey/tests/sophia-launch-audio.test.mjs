@@ -27,3 +27,17 @@ test('mute selected before Start is honored when the audio graph is first create
  const m=mockAudio(t),a=createLaunchAudio(()=>{});a.setMuted(true);assert.equal(m.context,undefined);a.unlock();
  await new Promise(r=>setImmediate(r));assert.equal(a.state.muted,true);assert.equal(m.context.gains[0].gain.value,0);a.dispose();
 });
+
+test('a graph that fails halfway leaves no half-built context behind',async t=>{
+ const closed=[];
+ class Broken{constructor(){this.currentTime=0;this.sampleRate=8000;this.destination=node();this.state='suspended';}createGain(){return node();}createDynamicsCompressor(){throw new Error('NotSupportedError');}close(){closed.push(this);return Promise.resolve();}}
+ const old=globalThis.AudioContext;globalThis.AudioContext=Broken;t.after(()=>{if(old===undefined)delete globalThis.AudioContext;else globalThis.AudioContext=old;});
+ t.mock.method(globalThis,'fetch',async()=>{throw Error('audio must not load without a graph');});
+ const reports=[],a=createLaunchAudio(message=>reports.push(message));
+ a.unlock();a.unlock();
+ assert.deepEqual(reports,['Audio is unavailable in this browser.']);
+ assert.equal(a.state.unlocked,false);assert.equal(a.state.failed,true);assert.equal(closed.length,2);
+ // The render loop, Replay and page teardown all reach these calls without audio.
+ a.start();
+ assert.doesNotThrow(()=>a.update(3,.7));assert.doesNotThrow(()=>a.pause(true));assert.doesNotThrow(()=>a.reset());assert.doesNotThrow(()=>a.dispose());
+});
