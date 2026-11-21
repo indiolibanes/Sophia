@@ -15,7 +15,8 @@
   an editorial influence. Its recording and artwork are separate from the
   visual study. See [source and adaptation notes](../../experiences/deep-space/README.md).
 - **Countdown and engine effects** — reused from the project owner's immersive
-  launch asset set. Individual performance and recording credits are pending.
+  launch asset set. See the [Journey asset credits](../../experiences/journey/README.md#asset-provenance)
+  for the samples used by the standalone experience.
 - **Saturn numerical sampler and tests** — Codex for Kauê Alencar's portfolio,
   with NASA and JPL parameter sources listed in the
   [experiment notes](../../experiments/saturn/README.md).
@@ -40,7 +41,12 @@ Recording rights statements apply to the corresponding recordings.
 - **Recreation Deck set, brass ball and catch motion guide** — Sophia project
   assets assembled and animated in Blender for this pilot. The guide is an
   editorial placeholder for Scene 03.
+- **Notebook hand and arm** — Claude built and animated the 3D hand and arm.
+  Codex refined the nib-to-ink synchronization for Kauê Alencar’s original handwriting.
+- **v12 aurora overflight** — owner-directed Gemini take, with the altitude and
+  atmosphere overlay and picture integration by Codex.
 - **Editing and handoff preparation** — Codex for the Sophia project.
 
-See the [Concept Pilot manifest](../../assets/manifests/sophia-film-concept-pilot.json)
-for exact source identifiers. Publication review for these versions is pending.
+See the [v12 manifest](../../assets/manifests/sophia-film-concept-pilot-v12.json)
+and the [v7 manifest](../../assets/manifests/sophia-film-concept-pilot.json)
+for source identifiers. Publication review for these versions is pending.

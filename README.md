@@ -41,6 +41,9 @@ See [Architecture](docs/ARCHITECTURE.md) for the scene clock contract, asset bou
 
 ## Delivery candidates
 
+[The Future Began in the Margins](docs/film/CONCEPT_PILOT.md) indexes the current
+linear review master and its scene references.
+
 [Delivery Optimization R1](docs/DELIVERY_OPTIMIZATION_R1.md) includes the private Methods preview, production notes and transfer budgets. It records the review required before a portfolio integration.
 
 [Asset Intake R2](docs/ASSET_INTAKE_R2.md) lists the film deliveries, private review poster, reusable rocket and Saturn sources, and the Between Stars travel study.
