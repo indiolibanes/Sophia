@@ -2,7 +2,7 @@
 
 **Sophia's private development laboratory** — a home for the character, her animation systems, expressions, interactive experiences, and reusable assets. The [Horologiarius portfolio](https://github.com/indiolibanes/portfolio) is a consumer of approved releases, not the source of truth for Sophia's development.
 
-> **R0 status:** this repository contains the audited architecture, a sample asset manifest, and a tested standalone scene clock. Canonical assets and the production runtime remain with their current custodians. Visual acceptance for the existing experiences is tracked separately.
+> **Development status:** this repository contains the audited architecture, the shared scene clock, and the standalone Journey source. Canonical binary inputs remain with their current custodians. Visual acceptance is tracked per experience.
 
 ## Purpose
 
@@ -15,11 +15,15 @@ Develop Sophia independently from the portfolio's publication cycle. Model revis
 | Sophia Fox / 3D | Canonical ivory-and-navy fox, rig, expressions, animation | Specified; source assets not migrated |
 | Sophia Anime | Dress, accessories, 2D/3D art direction | Specified; not interchangeable with the Fox rig |
 | Kitsune Sentinel | Normal and plasma-transformed states | Art direction documented; visual QA outstanding |
-| Astronaut | Rocket, launchpad, atmospheric ascent, flight | Implementations remain in the portfolio |
+| Astronaut | Rocket, launchpad, atmospheric ascent, flight | [Journey](experiences/journey/) is maintained here |
 | Methods / Scientist | Presentation and laboratory sequences | Implementations remain in the portfolio |
 | Detective | Error-page character and secret runner game | Implementation remains in the portfolio |
 
 See [Character identity](docs/IDENTITY.md), the [R0 migration audit](docs/MIGRATION_AUDIT_R0.md), and the [binary inventory](docs/BINARY_INVENTORY_R0.md).
+
+## Interactive Journey
+
+[Journey](experiences/journey/) contains the Three.js experience, launch choreography, effects, and standalone entry. Sophia is the source repository for the character and its animation experiences. The portfolio can point to an approved, versioned delivery as a viewing channel.
 
 ## Architecture
 

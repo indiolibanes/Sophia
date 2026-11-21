@@ -1,14 +1,14 @@
 # Sophia Architecture
 
-`indiolibanes/sophia` owns character development and its reusable code. The Horologiarius portfolio owns the public experience, page composition and deployed asset delivery. The consumer can select a reviewed, pinned revision independently of Sophia development.
+`indiolibanes/sophia` owns character development and its reusable code. The Horologiarius portfolio can present approved deliveries as a viewing or transmission channel. Interactive animation implementations and their reviews belong in Sophia.
 
 ## R0 boundaries
 
 | Layer | R0 contract |
 | --- | --- |
 | Core | [ActiveSceneClock](../packages/core/active-scene-clock.mjs) is a standalone ECMAScript module. It accepts timestamps and returns elapsed active seconds. |
-| Host adapter | The portfolio owns event listeners, visibility, viewport and data-saving policies, reduced-motion settings, pause controls, accessibility status, render scheduling, model loading and cleanup. It maps those policies to its clock and playback controls. |
-| Experience | Keep immersive R2/R3 choreography, grip/launch effects, Saturn, camera and audio behavior with their current consumer. Lab, Methods, banner and Detective can use WebP or SVG on their own. |
+| Host adapter | Journey owns its event listeners, viewport, reduced-motion behavior, pause controls, asset loading, accessibility, rendering and cleanup. A viewer host mounts an approved build independently. |
+| Experience | The standalone [Journey](../experiences/journey/) owns the launch, camera, effects, audio adapter, and its Saturn scene. It shares the clock and Saturn sampler already in this repository. Lab, Methods, banner and Detective can use WebP or SVG on their own. |
 | Assets | [Example manifest](../assets/manifests/example.json) records approval state independently of the runtime. Asset payloads and sources stay with their current custodians. |
 
 A future Three.js adapter should receive a renderer or use the host's existing Three.js dependency, keeping one Three.js version per consumer bundle. It should preserve the existing lazy loading, fallback UI, accessibility, context-loss handling and reduced-motion behavior. WebP and SVG hosts can stay entirely outside that adapter. Add an experience folder or package only when actual shared code and a tested consumer justify it.
@@ -48,7 +48,11 @@ exit "$result"
 
 The comparison verifies the original Git blob before it imports the source, then compares lifecycle, overlapping pauses, reset, replay and seek traces.
 
-## Portfolio adoption
+## Journey delivery
+
+Build the standalone [Journey](../experiences/journey/) from an exact Sophia commit and stage the reviewed asset for that delivery. An owner-only Sites deployment can serve the build snapshot with commit provenance. A portfolio mirror should reference an approved hosted build or a pinned delivery with no separate animation source branch.
+
+## Historical R0 portfolio adoption
 
 1. After approval, pin the exact Sophia commit that contains the clock. For a first consumer PR, vendor the reviewed text module and record the Sophia commit, path and SHA-256 next to the vendored code or in its dependency notes. A future multi-module release can use a versioned package when there is a concrete need.
 2. In the consumer PR, replace only the old clock class definition in `src/scripts/sophia-launch-timeline.mjs` with a re-export of the vendored module. Existing imports, R2 choreography, current R3/Saturn composition and the rocket URL can keep their contracts.
