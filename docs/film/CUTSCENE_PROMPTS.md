@@ -60,3 +60,18 @@ Around 4.6 seconds, change the display from **FOLD DRIVE / STANDBY** to
 **FOLD DRIVE / READY**. Her eyes move to the display first, then her ears and
 head follow. Hold that reaction for the cut back to the flight deck. Deliver
 picture only.
+
+## Earth Departure — Cabin
+
+Edit the supplied three-second shot as one continuous, locked-camera view from
+inside the spacecraft. Use the first frame as the geometry reference for every
+frame. The window is a permanently sealed pane. Its glass, frame, seals, and
+the console beneath it keep exactly the same shape and screen position
+throughout the shot.
+
+Sophia stays seated on the left in the original sealed pressure suit. Keep her
+quiet, attentive expression, with one natural blink as she watches Earth.
+Outside the glass, Earth drifts and shrinks smoothly, following the timing and
+direction of the reference. The last frame still shows Sophia, the same intact
+window, and Earth beyond it. Hold the interior view through the end. No moving
+panels, opening hatch, camera move, or transition effect. Deliver picture only.
