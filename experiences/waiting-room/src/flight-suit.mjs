@@ -28,7 +28,7 @@ export function closeFlightSuit(flight) {
         + shader.fragmentShader.replace(
           '#include <map_fragment>',
           `#include <map_fragment>
-           vec3 nylon = vec3(0.037, 0.055, 0.112);
+           vec3 nylon = vec3(0.028, 0.095, 0.40);
            diffuseColor.rgb = mix(diffuseColor.rgb, nylon, vPressureLayer);`,
         );
     };
