@@ -1421,4 +1421,8 @@ window.explore=(o)=>{mode="explore";Object.assign(P,{intro:1},o);$("main").datas
 window.hop=(o)=>{startHop(); if(o) Object.assign(P,o); if(o&&o.at!==undefined){const k=surfaces[o.at]; Object.assign(P,{x:k.x,z:k.z,y:k.y,floor:k.y,on:k});} draw();};
 window.cabinTest=(o)=>{enterCabin(); if(o) Object.assign(P,o); if(o&&o.suited){suited=true; suitT=o.suitT??9; P.face=P.h+pi; caught=!!o.caught;} draw();};
 window.state=()=>({h:+P.h.toFixed(2),pitch:+P.pitch.toFixed(2),waveT:+waveT.toFixed(2),cool:+cool.toFixed(1),mode,x:+P.x.toFixed(2),z:+P.z.toFixed(2),y:+P.y.toFixed(2),now:+now.toFixed(1),lang,ready,suited,at:P.at,face:+(P.face||0).toFixed(2)});
-new ResizeObserver(resize).observe(vp); applyLang(); resize();
+// the launch is composed for 16:9: landscape screens get side bars, portrait screens stay full
+function fit(){ const m=$("main"), side=m.classList.contains("launch")?Math.max(0,Math.floor((m.clientWidth-vp.clientHeight*16/9)/2)):0;
+  if(vp.style.marginInline!==(side?side+"px":"")) vp.style.marginInline=side?side+"px":""; }
+new MutationObserver(fit).observe($("main"),{attributes:true,attributeFilter:["class"]});
+new ResizeObserver(()=>{ fit(); resize(); }).observe(vp); applyLang(); resize();
