@@ -1,0 +1,53 @@
+[
+  {
+    "id": "sophia.waiting-room.mascot",
+    "revision": "R1",
+    "file": "sophia-mascot.glb",
+    "sha256": "ceb2f0f59900d15068e2aec621afe80b08d69b52643e19f8a1e76edb6dd2b2ad",
+    "bytes": 2678772,
+    "format": "glb",
+    "source": {
+      "file": "Sophia_mascot_v1_6_1.glb",
+      "sha256": "2c7e68a9695195dc78506a5874c6d25036d1750240e82fa3e75cf8240117920e"
+    },
+    "transformation": "Animations removed, six expressions kept, WebP textures up to 1024 px, meshopt.",
+    "distribution": "private",
+    "license_status": "PENDING",
+    "qa_status": "PENDING",
+    "approved_for_publication": false
+  },
+  {
+    "id": "sophia.waiting-room.rocket",
+    "revision": "R1",
+    "file": "eclipse-runner.glb",
+    "sha256": "2771499291e186792d337353226d2fe389530a8a2e9b45a979351f28f1068a21",
+    "bytes": 633044,
+    "format": "glb",
+    "source": {
+      "file": "Sophias_Rocket_v1.2.glb",
+      "sha256": "346e3728b6f2bd001105d6b5620f53a3fb08d1bc23b8f0cbf60e3e864b6f258e"
+    },
+    "transformation": "All clips kept and resampled, WebP textures up to 1024 px, meshopt.",
+    "distribution": "private",
+    "license_status": "PENDING",
+    "qa_status": "PENDING",
+    "approved_for_publication": false
+  },
+  {
+    "id": "sophia.waiting-room.astronaut",
+    "revision": "R1",
+    "file": "sophia-astronaut.glb",
+    "sha256": "8a33a5fad51c3d5d68994c3458c2f53dcb95a83d348a725793cc697f56062fcf",
+    "bytes": 2622732,
+    "format": "glb",
+    "source": {
+      "file": "astronaut-flight-v1.glb",
+      "sha256": "44b611c06cc3156e1dec20135e330e2ae2445f342e2c000be1a2e060793cc4b6"
+    },
+    "transformation": "Rocket, saddle, ribbons and clip removed, bind pose restored, WebP textures up to 1024 px, meshopt.",
+    "distribution": "private",
+    "license_status": "PENDING",
+    "qa_status": "PENDING",
+    "approved_for_publication": false
+  }
+]
