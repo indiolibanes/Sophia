@@ -1,0 +1,42 @@
+name: Waiting Room browser qualification
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  corrected-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: experiences/waiting-room
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Validate the unmodified delivery
+        run: npm ci && npm test
+      - name: Build the corrected model without promoting the asset
+        shell: bash
+        run: |
+          candidate="$RUNNER_TEMP/sophia-blink-qa.glb"
+          node tools/repair-optimized-blink.mjs assets/sophia-mascot.glb "$candidate"
+          trap 'git restore -- assets/sophia-mascot.glb' EXIT
+          cp "$candidate" assets/sophia-mascot.glb
+          npm run build
+          node --input-type=module -e 'import fs from "node:fs"; import crypto from "node:crypto"; const b=fs.readFileSync(process.argv[1]); const html=fs.readFileSync("dist/index.html","utf8"); if(!html.includes(b.toString("base64"))) throw Error("The corrected GLB is not embedded"); console.log("Embedded candidate",crypto.createHash("sha256").update(b).digest("hex"));' "$candidate"
+      - name: Install real Chromium
+        run: |
+          python3 -m pip install playwright==1.63.0
+          python3 -m playwright install --with-deps chromium
+      - name: Qualify the corrected build in landscape and portrait
+        run: python3 tests/qualification.py
+      - name: Verify the complete interactive path
+        run: python3 tests/browser.py
+      - name: Assert no tracked asset changed
+        if: always()
+        run: git diff --exit-code -- assets
