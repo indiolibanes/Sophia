@@ -1463,3 +1463,14 @@ window.hop=(o)=>{startHop(); if(o) Object.assign(P,o); if(o&&o.at!==undefined){c
 window.cabinTest=(o)=>{enterCabin(); if(o) Object.assign(P,o); if(o&&o.suited){suited=true; suitT=o.suitT??9; P.face=P.h+pi; caught=!!o.caught;} draw();};
 window.state=()=>({h:+P.h.toFixed(2),pitch:+P.pitch.toFixed(2),waveT:+waveT.toFixed(2),cool:+cool.toFixed(1),mode,x:+P.x.toFixed(2),z:+P.z.toFixed(2),y:+P.y.toFixed(2),now:+now.toFixed(1),lang,ready,suited,at:P.at,face:+(P.face||0).toFixed(2)});
 new ResizeObserver(resize).observe(vp); applyLang(); resize();
+
+
+// The browser qualification enables this read-only snapshot before loading the page.
+if(globalThis.__WAITING_ROOM_QA__===true)window.qaSnapshot=()=>({
+  bird:memoryBird.uuid, parent:memoryBird.parent===cabin?"cabin":memoryBird.parent===voidScene?"void":"other",
+  birdVisible:memoryBird.visible, otherBirds:birds.slice(1).filter(b=>b.g.visible).length,
+  yaw:memoryBird.rotation.y, blink:faces.map(m=>m.morphTargetInfluences[m.morphTargetDictionary.Blink_Both]).filter(Number.isFinite),
+  soundOn, masterGain:master?.gain.value??null,
+  loadedClips:Object.keys(clips_).sort(),
+  clipPeaks:Object.fromEntries(Object.entries(clips_).map(([id,b])=>{let peak=0;for(let c=0;c<b.numberOfChannels;c++)for(const x of b.getChannelData(c))peak=Math.max(peak,Math.abs(x));return [id,peak];}))
+});
