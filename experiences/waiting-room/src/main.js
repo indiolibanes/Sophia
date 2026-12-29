@@ -4,8 +4,12 @@ import foxData from "../assets/sophia-mascot.glb";
 import rocketData from "../assets/eclipse-runner.glb";
 import astroData from "../assets/sophia-astronaut.glb";
 import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
-import {clone as cloneRig} from "three/addons/utils/SkeletonUtils.js";
 import {closeFlightSuit} from "./flight-suit.mjs";
+import {clone as cloneRig} from "three/addons/utils/SkeletonUtils.js";
+import {dressFlightUniform, CLOTH} from "./flight-uniform.mjs";
+import {buildOrbitReading} from "./orbit-reading.js";
+import {buildRecDeck} from "./rec-deck.js";
+import {buildTransformation, CHANGE, SWAP} from "./transformation.js";
 import {TEXT} from "./strings.js";
 import {createVerticalLaunchPad} from "./launch-pad.ts";
 const $=(s)=>document.querySelector(s), vp=$("#viewport"), V=(...x)=>new T.Vector3(...x), pi=Math.PI;
@@ -576,17 +580,24 @@ function blinkTail(amount,time){
   ["Tail_02","Tail_04","Tail_06"].forEach((n,i)=>{const b=B["POC_"+n]; if(!b) return; b.getWorldPosition(flares[i].position); flares[i].scale.setScalar(0.38+0.3*k); flares[i].material.opacity=fox.visible?k*0.55:0; if(i===1) tailLight.position.copy(flares[i].position);});
 }
 function useRig(name){ const rig=RIG[name]; if(!rig) return; ({B,rest,faces,tailGlow}=rig); for(const k in RIG) RIG[k].model.visible=RIG[k]===rig; }
+// Two suited rigs from the same kit: the white one with its helmet for the launch,
+// and the blue flight uniform for the deck and the film scenes.
 function setupSuit(g){
-  const model=g.scene, rig={model,B:{},rest:new Map(),faces:[],tailGlow:new Map()};
-  closeFlightSuit(model);
+  const flight=cloneRig(g.scene);
+  flight.traverse((o)=>{ if(o.isMesh&&o.material.name==="tripo_mat_315c0594") o.material=o.material.clone(); });
+  addSuit("suit",g.scene,new T.Color().setRGB(0.037,0.055,0.112));
+  addSuit("flight",flight,new T.Color(CLOTH));
+}
+function addSuit(name,model,nylon){
+  const rig={model,B:{},rest:new Map(),faces:[],tailGlow:new Map()};
+  closeFlightSuit(model,nylon);
   model.traverse((o)=>{ if(o.isMesh){ o.frustumCulled=false; if(o.morphTargetDictionary) rig.faces.push(o); for(const m of [].concat(o.material)) if(/TailConstellation/i.test(m.name)) rig.tailGlow.set(m,m.emissiveIntensity);
       if(o.name.startsWith("Helmet_Glass")){ const v=o.material; v.side=T.FrontSide; v.transparent=true; v.depthWrite=false; v.opacity=0.16; } }
     if(o.isBone){ rig.B[o.name.replace(/^mixamorig:?/,"")]=o; rig.rest.set(o,o.quaternion.clone()); } });
-  dressForm=cloneRig(model); dressForm.traverse((o)=>{ if(o.isMesh&&/tripo|Sophia_/.test(o.name)) o.visible=false; });
   model.scale.setScalar(K); const holder=new T.Group(); holder.add(model); fox.add(holder); const keep=[fox.position.clone(),fox.rotation.clone()]; fox.position.set(0,0,0); fox.rotation.set(0,0,0); fox.updateMatrixWorld(true);
   const bb=new T.Box3().setFromObject(model,true); model.position.y=-bb.min.y; fox.updateMatrixWorld(true); const hips=wp(rig.B.Hips); model.position.x-=hips.x; model.position.z-=hips.z;
-  model.updateMatrixWorld(true); model.visible=false; RIG.suit=rig; fox.position.copy(keep[0]); fox.rotation.copy(keep[1]);
-  dressForm.scale.setScalar(K); dressForm.position.set(model.position.x,model.position.y+0.12,model.position.z); bust.add(dressForm);
+  model.updateMatrixWorld(true); if(name==="flight") dressFlightUniform(T,model,rig.B,card);
+  model.visible=false; RIG[name]=rig; fox.position.copy(keep[0]); fox.rotation.copy(keep[1]);
 }
 function face(w){ for(const m of faces) for(const [n,i] of Object.entries(m.morphTargetDictionary)) if(!/Blush|Tears/.test(n)) m.morphTargetInfluences[i]=clamp(w[n]||0); }
 const loader=new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
@@ -597,7 +608,7 @@ loader.parse(foxData.buffer,"",async (g)=>{
   const box3=new T.Box3().setFromObject(fox,true); g.scene.position.y=-box3.min.y;
   fox.updateMatrixWorld(true); const hips=wp(B.Hips); g.scene.position.x-=hips.x; g.scene.position.z-=hips.z; // the file is not centred
   ready=true; calibrate(); ready=false;
-  RIG.mascot={model:g.scene,B,rest,faces,tailGlow};
+  RIG.mascot={model:g.scene,B,rest,faces,tailGlow}; 
   try{ const [rk,as]=await Promise.all([parse(rocketData),parse(astroData)]); setupRocket(rk); setupSuit(as); }catch(e){ console.error(e); $("#cap").textContent="Could not load the rocket."; return; }
   ready=true; $("#play").disabled=false; setPlay("stand"); draw();
 },(e)=>{ $("#cap").textContent="Could not load Sophia."; console.error(e); });
@@ -611,7 +622,7 @@ function reach(chain,end,target,weight){
   for(let n=0;n<10;n++) for(const b of chain){const o=wp(b),a=wp(end).sub(o).normalize(),c=target.clone().sub(o).normalize(); turn(b,new T.Quaternion().setFromUnitVectors(a,c));}
   chain.forEach((b,i)=>{b.quaternion.slerpQuaternions(start[i],b.quaternion.clone(),weight);}); chain[chain.length-1].updateMatrixWorld(true);
 }
-function pose({x,z,h,phase=0,gait=0,hold=0,look=0,sit=0,time=0,mood={},wave=0,slump=0,lift=0,lie=0,ground=0,scratch=0}){
+function pose({x,z,h,phase=0,gait=0,hold=0,look=0,sit=0,time=0,mood={},wave=0,slump=0,lift=0,lie=0,ground=0,scratch=0,spread=0}){
   if(!ready) return;
   face({...mood, Blink_Both:Math.max(mood.Blink_Both||0,1-Math.abs((time%3.7)-3.5)/0.09)});
   rest.forEach((q,b)=>b.quaternion.copy(q)); body.visible=false;
@@ -626,6 +637,7 @@ function pose({x,z,h,phase=0,gait=0,hold=0,look=0,sit=0,time=0,mood={},wave=0,sl
     const sh=B[name+"Arm"], hand=B[name+"Hand"]; const o=wp(sh);
     reach([sh],hand,o.clone().addScaledVector(up,-0.3).addScaledVector(right,side*0.13).addScaledVector(fwd,0.03-sw*0.16),1);
   }
+  if(spread>0) for(const [side,name] of [[1,"Right"],[-1,"Left"]]){ const o=wp(B[name+"Arm"]); reach([B[name+"ForeArm"],B[name+"Arm"]],B[name+"Hand"],o.clone().addScaledVector(right,side*0.42).addScaledVector(up,0.12).addScaledVector(fwd,0.04),spread); }
   if(wave>0){ const o=wp(B.RightArm), sway=Math.sin(time*8.2)*0.1;
     reach([B.RightArm],B.RightForeArm,o.clone().addScaledVector(right,0.4).addScaledVector(up,-0.14).addScaledVector(fwd,0.05),wave);
     reach([B.RightForeArm],B.RightHand,wp(B.RightForeArm).addScaledVector(up,0.26).addScaledVector(right,0.14+sway).addScaledVector(fwd,0.06),wave); spin(B.Head,fwd,0.1*wave); }
@@ -772,7 +784,7 @@ function renderCine(t){
   $("#black").style.opacity=t<D?span(t,16.55,16.8):Math.max(1-span(t,D+0.2,D+1.6),span(t,WAKE-0.7,WAKE));
   overlay(cap, t>7.6&&t<14.8?hold*0.5:t>D?0.9*(1-span(t,D+1,D+5)):0, 0, false, a);
 }
-function draw(){ if(!ready) return; if(mode==="hop"||mode==="board"){ renderHop(); return; } if(mode==="cabin"){ renderCabin(); return; } if(mode==="cine"||mode==="end"||mode==="wait"){ renderCine(Math.min(now,CINE)); if(mode==="wait") $("#nextbtn").hidden=false; } else if(mode==="title"){ P.intro=0; renderExplore(); overlay(L.intro); ring.visible=false; } else renderExplore(); }
+function draw(){ if(!ready) return; if(mode==="film"||mode==="filmEnd"){ renderFilm(P.t); return; } if(mode==="hop"||mode==="board"){ renderHop(); return; } if(mode==="cabin"){ renderCabin(); return; } if(mode==="cine"||mode==="end"||mode==="wait"){ renderCine(Math.min(now,CINE)); if(mode==="wait") $("#nextbtn").hidden=false; } else if(mode==="title"){ P.intro=0; renderExplore(); overlay(L.intro); ring.visible=false; } else renderExplore(); }
 
 // ---------- waking up in the void ----------
 voidScene.add(new T.HemisphereLight(0xaab8ff,0x2a2038,1.7));
@@ -781,7 +793,7 @@ const leaf=new T.Group(); voidScene.add(leaf); leaf.visible=false;
 { const geo=new T.CircleGeometry(0.85,11), at=geo.attributes.position; for(let i=1;i<at.count;i++){const k=0.82+((i*37)%11)/30; at.setXY(i,at.getX(i)*k,at.getY(i)*k); at.setZ(i,(i%2)*0.07);} geo.computeVertexNormals();
   const m=new T.Mesh(geo,new T.MeshLambertMaterial({color:0xe9e2cc,flatShading:true,side:T.DoubleSide})); m.rotation.x=-pi/2; m.position.y=-0.04; leaf.add(m); }
 let inVoid=false;
-function stage(v){ if(v===inVoid) return; inVoid=v; const to=v===2?cabin:v?voidScene:scene; to.add(fox,tailLight,...flares); leaf.visible=v===true; if(sheet) sheet.visible=!v; }
+function stage(v){ if(v===inVoid) return; inVoid=v; const to=v===3?reading.scene:v===2?cabin:v?voidScene:scene; to.add(fox,tailLight,...flares); leaf.visible=v===true; if(sheet) sheet.visible=!v; }
 function renderWake(u){
   stage(true); paws.forEach((g)=>g.visible=false); body.visible=false; fox.visible=ready; rocket.visible=false;
   const lie=1-span(u,5.6,7.6), ground=span(u,5.6,7.6)*(1-span(u,11.2,13.2)), eyes=1-span(u,2.4,3.3)+span(u,3.8,4)*(1-span(u,4.2,4.5));
@@ -922,72 +934,147 @@ function renderLaunch(u){
   }
   clearMem();
   const n=$("#count"), sec=Math.floor(u-3.4); n.hidden=!(sec>=0&&sec<6); if(!n.hidden) n.textContent=5-sec;
-  $("#black").style.opacity=Math.max(1-span(u,0,0.9),span(u,12.4,12.8)*(1-span(u,12.8,13.4))); $("#nextbtn").hidden=true; $("#hint").hidden=true; ring.visible=false;
+  $("#black").style.opacity=Math.max(1-span(u,0,0.9),span(u,12.4,12.8)*(1-span(u,12.8,13.4))); $("#nextbtn").hidden=mode!=="end"; $("#hint").hidden=true; ring.visible=false;
   let cap="", a=0;
   for(const [x0,x1,key_] of [[10.2,12.6,"journey"],[13.4,99,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
   overlay(cap,0,0,false,a);
 }
 
+// ---------- the two film scenes ----------
+const reading=buildOrbitReading(T,{solid,flat,card});
+const FILM={read:8, end:15.5};
+const lens=(deg)=>{ cam.fov=360/pi*Math.atan(Math.tan(deg*pi/360)*clamp(1.15/cam.aspect,1,2.1)); };
+const blush=(v)=>faces.forEach((m)=>{ const i=m.morphTargetDictionary.Blush; if(i!==undefined) m.morphTargetInfluences[i]=v; });
+function readScene(t){
+  stage(3); useRig("flight");
+  const lookUp=span(t,0,0.9)*(1-span(t,1,1.8))+span(t,3,3.5)*(1-span(t,4.3,4.9))+span(t,6,6.9);
+  const lifting=span(t,4.9,5.5)*(1-span(t,5.6,6.2)), breath=reduced?0:Math.sin(t*2.2)*0.006;
+  pose({x:0,z:0,h:pi-0.45,sit:1,time:t,mood:{Curious:span(t,3,3.5)*(1-span(t,4.3,4.9)),Smile:span(t,6.4,7.4),Thoughtful:span(t,1.4,2)*(1-span(t,3,3.4))}});
+  fox.position.y=0.2+breath; fox.updateMatrixWorld(true);
+  const h=pi-0.45, fwd=V(-Math.sin(h),0,-Math.cos(h)), right=V(Math.cos(h),0,-Math.sin(h)), up=V(0,1,0);
+  const shoulders=wp(B.RightArm).add(wp(B.LeftArm)).multiplyScalar(0.5);
+  const arm=wp(B.RightArm).distanceTo(wp(B.RightForeArm))+wp(B.RightForeArm).distanceTo(wp(B.RightHand));
+  const hold=shoulders.clone().addScaledVector(fwd,arm*0.82).addScaledVector(up,-arm*0.42);
+  reading.book.position.copy(hold); reading.book.rotation.set(0.42,h+pi,0,"YXZ");
+  for(const [side,name] of [[1,"Right"],[-1,"Left"]]){
+    const grip=hold.clone().addScaledVector(right,side*0.17).addScaledVector(up,-0.01+(side<0?lifting*0.07:0));
+    reach([B[name+"ForeArm"],B[name+"Arm"]],B[name+"Hand"],grip,1); }
+  reading.page.rotation.z=0.16+lifting*1.3;
+  spin(B.Neck,right,-0.2*(1-lookUp)); spin(B.Head,right,-0.3*(1-lookUp)+0.06*lookUp); spin(B.Head,up,-0.5*lookUp);
+  blinkTail(0.15,t);
+  const hips=wp(B.Hips); reading.chair.position.set(hips.x,hips.y-0.09,hips.z); reading.chair.rotation.y=h+pi;
+  reading.paint(t);
+  const drift=reduced?0:span(t,0,FILM.read);
+  lens(40); cam.position.set(-0.6+drift*0.3,1.12,2.55-drift*0.2); cam.lookAt(0.12,hips.y+0.27,0);
+  cam.updateProjectionMatrix(); r.render(reading.scene,cam);
+}
+const along=(t,keys)=>{ let i=1; while(i<keys.length-1&&t>keys[i][0]) i++; const [a,p]=keys[i-1],[b,q]=keys[i], k=span(t,a,b); return p.map((v,n)=>v+(q[n]-v)*k); };
+function driftScene(t){
+  stage(2); useRig("flight"); magic.update(-1,0,0); bust.visible=false;
+  const at=along(t,[[0,[-0.8,0.32,-0.9]],[1.3,[-0.72,0.38,-0.9]],[1.8,[-0.98,0.3,-1.05]],[3.3,[0.18,0.62,-0.95]],[5.4,[0.42,0.42,-0.8]],[7.5,[0.02,0.3,-0.75]]]);
+  const paw=along(t,[[0,[0]],[1,[1]],[1.5,[0]],[2.4,[0]],[3.1,[1]],[3.9,[0]]])[0];
+  const roll=reduced?-0.25:-along(t,[[0,[0]],[1.8,[0.12]],[3.3,[0.5]],[5.6,[pi*2-0.5]],[7.5,[pi*2+0.18]]])[0];
+  const ball=V(...along(t,[[0,[-0.32,1.0,-0.9]],[1.05,[-0.32,1.0,-0.9]],[3.3,[0.55,1.22,-0.95]],[7.5,[0.82,1.42,-1.1]]]));
+  const oops=span(t,3.3,3.6)*(1-span(t,4.1,4.4)), laugh=span(t,4.3,4.8);
+  pose({x:at[0],z:at[2],h:pi+0.45-span(t,4.4,6)*0.4,time:t*1.3,lift:at[1],spread:0.55*span(t,1.7,2.3),mood:{Surprised:oops,Smile:Math.max(laugh,span(t,0,0.8)*0.4),Blink_Both:laugh*(1-span(t,5.4,5.9))*0.7}});
+  if(paw>0) reach([B.LeftForeArm,B.LeftArm],B.LeftHand,ball,paw*0.92);
+  const kick=reduced?0:Math.sin(t*5.2)*0.22*span(t,1.8,2.4);
+  const axis=V(Math.cos(pi+0.45),0,-Math.sin(pi+0.45)); spin(B.LeftUpLeg,axis,kick); spin(B.RightUpLeg,axis,-kick);
+  const centre=V(at[0],at[1]+0.48,at[2]), q=new T.Quaternion().setFromAxisAngle(V(0,0,1),roll);
+  fox.position.sub(centre).applyQuaternion(q).add(centre); fox.quaternion.premultiply(q); fox.updateMatrixWorld(true);
+  blush(laugh*0.9); blinkTail(0.2*laugh,t);
+  paintWindow(t,false); deck.setReady(false); deck.update(t,{held:ball});
+  lens(46); cam.position.set(at[0]*0.18,1.12,1.75-span(t,3.2,7.5)*0.2); cam.lookAt(at[0]*0.3+0.1,0.98,-1.0);
+  cam.updateProjectionMatrix(); r.render(cabin,cam);
+}
+function renderFilm(t){
+  paws.forEach((g)=>g.visible=false); body.visible=false; ring.visible=false; fox.visible=ready; rocket.visible=false; fox.scale.setScalar(1);
+  blush(0); const first=t<FILM.read;
+  if(first) readScene(t); else driftScene(Math.min(t,FILM.end)-FILM.read);
+  clearMem(); showTries(false); $("#count").hidden=true; $("#hint").hidden=true;
+  $("#black").style.opacity=Math.max(1-span(t,0,0.6),span(t,FILM.read-0.5,FILM.read)*(1-span(t,FILM.read,FILM.read+0.5)));
+  const title=first?L.scene1:L.scene2, shown=line(t,first?0.5:FILM.read+0.5,first?3.2:FILM.read+3.2);
+  overlay(t>=FILM.end?L.more:shown?title:"",0,0,false,t>=FILM.end?1:shown);
+}
+function startFilm(){ document.exitPointerLock?.(); mode="film"; P.t=0; keys.clear(); leap=null; auto=false; yay(false); stopScore(); $("main").dataset.mode="film"; $("#nextbtn").hidden=true; setPlay("pause"); renderFilm(0); }
+function filmStep(dt){
+  const before=P.t; P.t+=dt; const cue=(t,name)=>before<t&&P.t>=t&&sfx(name);
+  cue(0.2,"call"); cue(3.0,"ting"); cue(3.3,"hum"); cue(5.1,"paper");
+  cue(FILM.read+1,"ting"); cue(FILM.read+1.7,"hop"); cue(FILM.read+3.3,"uuh"); cue(FILM.read+4.5,"hi");
+  renderFilm(P.t);
+  if(P.t>=FILM.end){ mode="filmEnd"; setPlay("replay"); }
+}
+window.filmTest=(t)=>{ mode="filmEnd"; $("main").dataset.mode="film"; $("#nextbtn").hidden=true; P.t=t; renderFilm(t); };
+
 // ---------- the cabin, where the suit waits ----------
 const cabin=new T.Scene(); cabin.background=new T.Color(0x151a33);
-cabin.add(new T.HemisphereLight(0xfff1d6,0x39406a,1.9)); { const d=new T.DirectionalLight(0xffe7bd,1.1); d.position.set(1,3,2); cabin.add(d); }
-let dressForm=null; const bust=new T.Group(); cabin.add(bust); bust.position.set(0,0,-1.15);
+cabin.add(new T.HemisphereLight(0xeaf0ff,0x2b3350,1.75)); { const d=new T.DirectionalLight(0xfff0d8,1.25); d.position.set(1,3,2); cabin.add(d); }
+const emblem=new T.Sprite(new T.SpriteMaterial({map:card(256,256,(c)=>{ c.fillStyle="#cfd6e2"; c.beginPath(); c.arc(128,128,124,0,7); c.fill(); c.fillStyle="#18213f"; c.beginPath(); c.arc(128,128,100,0,7); c.fill(); c.fillStyle="#8fe0e8"; c.beginPath(); c.moveTo(128,50); c.lineTo(196,190); c.lineTo(128,154); c.lineTo(60,190); c.closePath(); c.fill(); }),transparent:true})); emblem.scale.setScalar(0.5); const bust=new T.Group(); cabin.add(bust); bust.position.set(0,0,-1.15);
 const view_=card(512,512,()=>{}); 
 function paintWindow(t,flying){ const c=view_.image.getContext("2d"); c.fillStyle="#0b0d26"; c.fillRect(0,0,512,512); let n=17; for(let i=0;i<90;i++){ n=(n*16807)%2147483647; const x=n%512; n=(n*16807)%2147483647; const y=(n%512+(flying?t*(60+i%5*30):0))%512; c.fillStyle="#ffe9b0"; c.fillRect(x,y,2+(i%3),flying?10+(i%4)*5:2+(i%3)); }
   if(flying){ const x=300, y=200+Math.sin(t)*6; c.fillStyle="#d9b77a"; c.beginPath(); c.arc(x,y,78,0,7); c.fill(); c.fillStyle="#b9935a"; for(const dy of [-34,-6,30]) c.fillRect(x-70,y+dy,140,9); c.strokeStyle="#efe0b8"; c.lineWidth=14; c.beginPath(); c.ellipse(x,y,150,40,-0.35,0,pi*2); c.stroke(); c.fillStyle="#d9b77a"; c.beginPath(); c.arc(x,y,78,pi+0.1-0.35,2*pi-0.1-0.35); c.fill(); }
   view_.needsUpdate=true; }
-{ const R_=2.25;
-  const wall=new T.Mesh(new T.CylinderGeometry(R_,R_,3.2,14,1,true),solid(0xe9e2cc,{side:T.BackSide})); wall.position.y=1.6; cabin.add(wall);
-  const floor=new T.Mesh(new T.CircleGeometry(R_,14),solid(0x2b3160)); floor.rotation.x=-pi/2; cabin.add(floor);
-  for(const [rr,y,col] of [[R_-0.03,0.12,0x2b2f8f],[R_-0.03,2.55,0xc5ad70]]){ const t=new T.Mesh(new T.TorusGeometry(rr,0.045,6,56),solid(col)); t.rotation.x=pi/2; t.position.y=y; cabin.add(t); }
-  for(const a of [pi,pi*0.55,pi*1.45]){ const w=new T.Group(); w.position.set(Math.sin(a)*(R_-0.08),1.55,Math.cos(a)*(R_-0.08)); w.rotation.y=a+pi; cabin.add(w);
-    w.add(new T.Mesh(new T.CircleGeometry(0.46,32),flat(0xffffff,{map:view_}))); w.add(new T.Mesh(new T.TorusGeometry(0.47,0.07,8,40),solid(0xc5ad70))); }
-  const base=new T.Mesh(new T.CylinderGeometry(0.42,0.5,0.12,20),solid(0xc5ad70)); base.position.y=0.06; bust.add(base);
-  for(let i=0;i<10;i++){ const a=pi*0.72+i*0.14; const led=new T.Mesh(new T.SphereGeometry(0.035,10,8),flat([0x7df0c0,0xffc357,0xe8485c,0x6096f0][i%4])); led.position.set(Math.sin(a)*(R_-0.12),0.85,Math.cos(a)*(R_-0.12)); cabin.add(led); }
-}
-const scraps=Array.from({length:40},(_,i)=>{ const m=new T.Mesh(new T.PlaneGeometry(0.14,0.1),flat([0xf3ead2,0xffc357,0x344ebe,0xe8485c][i%4],{side:T.DoubleSide})); m.visible=false; cabin.add(m); return m; });
+const deck=buildRecDeck(T,{solid,flat,card,porthole:view_}); cabin.add(deck.group);
+const magic=buildTransformation(T,{card}); cabin.add(magic.group);
+{ const base=new T.Mesh(new T.CylinderGeometry(0.42,0.5,0.12,24),solid(0x8a97b0)); base.position.y=0.06; bust.add(base,emblem); }
+let caught=false;
 let suitT=-1, suited=false;
 function cabinView(u,flying){
-  stage(2); paws.forEach((g)=>g.visible=false); body.visible=false; ring.visible=false; fox.visible=ready; paintWindow(u,flying);
-  const k=clamp(0.95/cam.aspect,1,1.7); cam.fov=360/pi*Math.atan(Math.tan(58*pi/360)*k);
-  if(flying){ useRig("suit"); bust.visible=true; if(dressForm) dressForm.visible=false; scraps.forEach((m)=>m.visible=false);
+  stage(2); bust.visible=true; blush(0); paws.forEach((g)=>g.visible=false); body.visible=false; ring.visible=false; fox.visible=ready; paintWindow(u,flying);
+  const k=clamp(0.95/cam.aspect,1,1.7); let fov=58;
+  emblem.position.y=0.75+Math.sin(u*2)*0.05;
+  if(flying){ useRig("suit"); bust.visible=true; emblem.visible=false; magic.update(-1,0,0); deck.setReady(true);
     pose({x:0.35,z:-0.55,h:pi-0.35,time:u,mood:{Smile:span(u,14,14.8),Curious:1-span(u,14,15)}}); blinkTail(0,0);
-    cam.position.set(0.3,1.25,1.5); cam.lookAt(0.05,1,-1.6); }
+    cam.position.set(0.3,1.25,1.5); cam.lookAt(0.05,1,-1.6); deck.update(u,{away:span(u,13,22)}); }
   else{
-    const changing=suitT>=0&&suitT<2.6; useRig(suited?"suit":"mascot"); if(dressForm) dressForm.visible=!suited;
-    bust.rotation.y=suited?0:Math.sin(P.t*0.6)*0.35;
-    pose({x:P.x,z:P.z,h:P.face+(changing?span(suitT,0.3,2.2)*pi*4:0),phase:P.phase,gait:changing?0:P.gait,time:P.t,lift:changing?Math.sin(pi*clamp(suitT/2.6))*0.22:0,mood:{Surprised:changing?0.6:0,Smile:suited&&!changing?1:0}});
-    blinkTail(0,0);
-    scraps.forEach((m,i)=>{ m.visible=changing; const a=i*0.7+suitT*7, rr=0.75*(1-0.5*Math.sin(pi*clamp(suitT/2.6))); m.position.set(P.x+Math.cos(a)*rr,(i/40*1.5+suitT*0.4)%1.6,P.z+Math.sin(a)*rr); m.rotation.set(a,a*0.6,i); });
+    const changing=suitT>=0&&suitT<CHANGE, swapped=suited&&suitT>=SWAP; useRig(swapped?"flight":"mascot"); emblem.visible=!suited;
+    const calm=reduced, rise=changing?span(suitT,0,1.1)*(1-span(suitT,3.1,3.9)):0;
+    const spins=calm||!changing?0:(span(suitT,0.4,SWAP)+span(suitT,SWAP,3.5))*pi*4;
+    pose({x:P.x,z:P.z,h:P.face+spins,phase:P.phase,gait:changing?0:P.gait,time:P.t,lift:rise*0.3,spread:rise,wave:caught?0:span(suitT,3.7,4.1)*(1-span(suitT,4.5,CHANGE)),mood:{Surprised:changing&&suitT<SWAP?0.6:0,Smile:swapped?1:0}});
+    blinkTail(changing?1:0,P.t);
+    magic.update(suited?suitT:-1,P.x,P.z,calm);
     const fx=-Math.sin(P.h), fz=-Math.cos(P.h); let cx=P.x-fx*1.7, cz=P.z-fz*1.7; const d=Math.hypot(cx,cz); if(d>2.1){ cx*=2.1/d; cz*=2.1/d; }
-    cam.position.set(cx,clamp(1.55-(P.pitch+0.12)*1.2,0.7,2.5),cz); cam.lookAt(P.x+fx*0.35,0.72,P.z+fz*0.35); }
+    const eye=V(cx,clamp(1.55-(P.pitch+0.12)*1.2,0.7,2.5),cz), aim=V(P.x+fx*0.35,0.72,P.z+fz*0.35);
+    // the camera leans in for the transformation
+    const lean=changing?span(suitT,0,0.8)*(1-span(suitT,4,CHANGE)):0;
+    eye.lerp(V(P.x-fx*1.95,1.05+span(suitT,SWAP,3.6)*0.2,P.z-fz*1.95),lean); aim.lerp(V(P.x,0.72,P.z),lean);
+    cam.position.copy(eye); cam.lookAt(aim);
+    const paw=caught&&!changing?wp(B.RightHand).addScaledVector(V(0,1,0),0.07):null;
+    deck.update(P.t,{held:paw}); deck.setReady(caught); }
+  cam.fov=360/pi*Math.atan(Math.tan(fov*pi/360)*k);
   cam.updateProjectionMatrix(); r.render(cabin,cam);
 }
 function renderCabin(){
   $("#jumpbtn").style.visibility="hidden";
   cabinView(P.t,false); clearMem(); $("#count").hidden=true; $("#black").style.opacity=1-span(P.t,0,0.8);
-  const done=suited&&suitT>=2.6; $("#nextbtn").hidden=!done; if(done) $("#nextbtn").textContent=L.launch+" ▶"; $("#nextbtn").style.top="calc(100% - 78px)";
+  const done=suited&&suitT>=CHANGE; $("#nextbtn").hidden=!done; if(done) $("#nextbtn").textContent=L.launch+" ▶"; $("#nextbtn").style.top="calc(100% - 78px)";
   $("#hint").hidden=suited; $("#hint").textContent=L.hopHint.split(" · ").slice(0,2).join(" · ");
-  overlay(suited?L.ready_:L.cabin,0,0,false,suited?span(suitT,1.8,2.4):1);
+  overlay(suited?L.ready_:L.cabin,0,0,false,suited?span(suitT,3.6,4.2):1);
 }
-function enterCabin(){ mode="cabin"; yay(false); suitT=-1; suited=false; keys.clear(); leap=null; Object.assign(P,{x:0,z:0.7,y:0,vy:0,h:0,face:0,pitch:-0.12,gait:0,phase:0,t:0,on:null}); $("main").dataset.mode="explore"; document.exitPointerLock?.(); sfx("call"); renderCabin(); }
-function dress(){ if(suited) return; suited=true; suitT=0; keys.clear(); sfx("paper"); }
+function enterCabin(){ mode="cabin"; yay(false); suitT=-1; suited=false; caught=false; keys.clear(); leap=null; Object.assign(P,{x:0,z:0.7,y:0,vy:0,h:0,face:0,pitch:-0.12,gait:0,phase:0,t:0,on:null}); $("main").dataset.mode="explore"; document.exitPointerLock?.(); sfx("call"); renderCabin(); }
+function dress(){ if(suited) return; suited=true; suitT=0; keys.clear(); auto=false; yay(false); sfx("paper"); }
 function cabinStep(dt){
-  P.t+=dt; look_(dt); if(suitT>=0&&suitT<2.6){ suitT+=dt; if(suitT>=2.6) sfx("call"); }
+  P.t+=dt; look_(dt);
+  if(suitT>=0&&suitT<CHANGE){ const before=suitT; suitT+=dt;
+    // she drifts to the middle of the deck, clear of the walls
+    const pull=Math.min(1,dt*2.5); P.x+=(0-P.x)*pull; P.z+=(-0.15-P.z)*pull; P.h=turnTo(P.h,0,pull); P.face=turnTo(P.face,pi,pull); const at=(t)=>before<t&&suitT>=t;
+    [0.3,0.65,1,1.35,1.7].forEach((t,i)=>at(t)&&sfx("note"+i)); if(at(SWAP)){ sfx("note6"); sfx("ting"); } if(at(3.6)){ sfx("hi"); yay(true); } }
   if(edge&&!auto) P.h-=edge*dt*0.8;
-  let [f,sd]=input(); if(suitT>=0&&suitT<2.6) f=sd=0;
+  let [f,sd]=input(); if(suitT>=0&&suitT<CHANGE) f=sd=0;
   if(auto&&!suited){ const dx=-P.x, dz=-0.55-P.z, want=Math.atan2(-dx,-dz); P.h=turnTo(P.h,want,Math.min(1,dt*4)); P.face=turnTo(P.face,want,Math.min(1,dt*8)); f=1; sd=0; }
   const v=1.0*dt, fx=-Math.sin(P.h), fz=-Math.cos(P.h); let nx=P.x+(fx*f-fz*sd)*v, nz=P.z+(fz*f+fx*sd)*v; const d=Math.hypot(nx,nz); if(d>1.8){ nx*=1.8/d; nz*=1.8/d; }
   if(Math.hypot(nx,nz+1.15)>0.4){ P.x=nx; P.z=nz; }
   const moving=Math.min(1,Math.hypot(f,sd)); P.gait+=(moving-P.gait)*Math.min(1,dt*8);
   if(moving>0.1&&!auto) P.face=turnTo(P.face,P.h-Math.atan2(sd,f),Math.min(1,dt*10));
-  else if(suited&&suitT>=2.6&&moving<=0.1) P.face=turnTo(P.face,P.h+pi,Math.min(1,dt*3)); // turns to show the suit
+  else if(suited&&suitT>=CHANGE&&moving<=0.1) P.face=turnTo(P.face,P.h+pi,Math.min(1,dt*3)); // turns to show the suit
   if(moving>0.1){ const prev=Math.floor(P.phase/pi); P.phase+=dt*8.6*moving; if(Math.floor(P.phase/pi)!==prev) sfx("step"); }
   if(!suited&&Math.hypot(P.x,P.z+1.15)<0.72) dress();
+  // the catch: walk under the brass ball once dressed
+  if(suited&&suitT>=CHANGE&&!caught&&Math.hypot(P.x-deck.ball.position.x,P.z-deck.ball.position.z)<0.45){ caught=true; sfx("ting"); sfx("hi"); yay(true); }
 }
 // walking up the ramp and through the door
 let boardFrom=null;
-function startBoard(){ mode="board"; boardFrom=V(P.x,P.y,P.z); P.t0=0; yay(false); document.exitPointerLock?.(); keys.clear(); }
+function startBoard(){ mode="board"; boardFrom=V(P.x,P.y,P.z); P.t0=0; sfx("hi"); yay(true); document.exitPointerLock?.(); keys.clear(); }
 function boardStep(dt){
   P.t+=dt; P.t0+=dt; const a=span(P.t0,0,0.9), b=span(P.t0,0.9,2.1);
   const at=boardFrom.clone().lerp(V(FOOT.x,PAD.y,FOOT.z),a).lerp(V(PAD.x,BASE+0.55,DOORZ+0.1),b);
@@ -1080,7 +1167,7 @@ function tone(c,out,t,type,f0,f1,dur,vol){ const o=c.createOscillator(), g=c.cre
 // a small sung "hai!": harmonics shaped by two vowel resonances that glide from "a" to "i", with breath and vibrato
 // each entry: pitch curve, first and second vowel resonance, when the voice starts and stops, and how much breath
 const SAY={
- hai:{len:0.95,f0:[[0,470],[0.13,690],[0.3,640],[0.55,655],[0.78,760]],F1:[[0,1150],[0.1,1100],[0.27,520],[1,500]],F2:[[0,1750],[0.1,1850],[0.29,3000],[1,3050]],on:0.05,off:0.6,breath:0.55,vol:0.2},
+ hai:{len:1.5,f0:[[0,470],[0.13,690],[0.3,640],[0.8,665],[1.25,790]],F1:[[0,1150],[0.1,1100],[0.27,520],[1,500]],F2:[[0,1750],[0.1,1850],[0.29,3000],[1,3050]],on:0.05,off:1.15,breath:0.55,vol:0.2},
  hmm:{len:0.85,f0:[[0,430],[0.3,400],[0.5,450],[0.75,640]],F1:[[0,300],[1,330]],F2:[[0,1100],[1,1250]],on:0.04,off:0.62,breath:0.08,vol:0.16},
  hum:{len:0.45,f0:[[0,480],[0.3,640]],F1:[[0,420],[1,520]],F2:[[0,1500],[1,2100]],on:0.03,off:0.28,breath:0.3,vol:0.17},
  heh:{len:0.55,f0:[[0,520],[0.35,780]],F1:[[0,620],[1,700]],F2:[[0,2200],[1,2500]],on:0.05,off:0.34,breath:0.6,vol:0.17},
@@ -1129,7 +1216,7 @@ const SFX={
 function sfx(name){ if(ac&&soundOn) SFX[name](ac,master,ac.currentTime+0.01); }
 window.sfxPeak=async(name)=>{ const c=new OfflineAudioContext(1,32000*8,32000); SFX[name](c,c.destination,0); const d=(await c.startRendering()).getChannelData(0); let m=0; for(const v of d) m=Math.max(m,Math.abs(v)); return +m.toFixed(2); };
 let yayTimer=0;
-function yay(on){ clearTimeout(yayTimer); const y=$("#yay"); y.hidden=true; if(!on) return; y.textContent=on===true?"HIIIIIIIII!":on; void y.offsetWidth; y.hidden=false; yayTimer=setTimeout(()=>y.hidden=true,1300); }
+function yay(on){ clearTimeout(yayTimer); const y=$("#yay"); y.hidden=true; if(!on) return; y.textContent=on===true?"HIIIIIIIIIIII!":on; void y.offsetWidth; y.hidden=false; yayTimer=setTimeout(()=>y.hidden=true,1300); }
 const events=[];
 events.push([WAKE+0.8,()=>sfx("box")]);
 const speak=(t,kind,text)=>events.push([t,()=>{ sfx(kind); if(text) yay(text); }]);
@@ -1192,28 +1279,31 @@ window.score=async()=>{const b=await renderScore(), d=b.getChannelData(0); retur
 // ---------- loop and controls ----------
 let paused=false,last=0;
 function tick(ts){ const dt=Math.min(0.1,(ts-last)/1000||0); last=ts; requestAnimationFrame(tick);
-  if(!ready||paused||mode==="end"||mode==="wait") return;
+  if(!ready||paused||mode==="end"||mode==="wait"||mode==="filmEnd") return;
   clock+=dt; const k=Math.min(1,dt*5); view.x+=(view.tx-view.x)*k; view.y+=(view.ty-view.y)*k;
   soundscape(dt);
   if(mode==="title"){ draw(); return; }
   if(mode==="hop"){ hopStep(dt); if(mode==="hop") renderHop(); return; }
   if(mode==="board"){ boardStep(dt); return; }
+  if(mode==="film"){ filmStep(dt); return; }
   if(mode==="cabin"){ cabinStep(dt); renderCabin(); return; }
   if(mode==="explore"){ walkStep(dt); if(mode==="explore") renderExplore(); return; }
   const before=now; now+=dt; if(before<WEND&&now>=WEND){ now=WEND; renderCine(WEND); mode="wait"; yay(false); $("#nextbtn").hidden=false; $("#nextbtn").focus(); return; } while(fired<events.length&&events[fired][0]<=now) events[fired++][1]();
   renderCine(Math.min(now,CINE)); $("#bar").style.width=(100*Math.min(now,CINE)/CINE)+"%";
-  if(now>=CINE){mode="end";setPlay("replay");}
+  if(now>=CINE){mode="end";setPlay("replay"); $("#nextbtn").textContent=L.next+" ▶"; $("#nextbtn").hidden=false;}
 }
 requestAnimationFrame(tick);
-function reset(){ $("#jumpbtn").style.visibility=""; $("#tries").hidden=true; falls=0; $("#nextbtn").style.top=""; auto=false; useRig("mascot"); suited=false; suitT=-1; said.hi=false; said.hmm=false; level.visible=false; lpad.group.visible=false; rocket.visible=false; leap=null; scratchT=-1; P.face=0; yay(false); waveT=-1; cool=0; edge=0; turning=false; last_=null; say(); stopScore(); Object.assign(P,{x:START.x,z:START.z,h:0,pitch:-0.12,phase:0,gait:0,intro:0,third:false}); $("#view").textContent=L.third; auto=false; leg=0; now=0; fired=0; paused=false; pend.x=pend.y=0; P.y=P.vy=0; $("#nextbtn").hidden=true; $("#count").hidden=true; mode="explore"; $("main").dataset.mode="explore"; $("#bar").style.width="0"; setPlay("pause"); }
-$("#play").onclick=()=>{ if(!ac){ac=new AudioContext();master=ac.createGain();master.connect(ac.destination); makeBeds(); renderScore().then((b)=>score=b);} ac.resume();
-  if(mode==="title"||mode==="end") reset(); else { paused=!paused; setPlay(paused?"resume":"pause"); paused?ac.suspend():ac.resume(); } };
+function reset(){ blush(0); bust.visible=true; $("#jumpbtn").style.visibility=""; $("#tries").hidden=true; falls=0; $("#nextbtn").style.top=""; auto=false; useRig("mascot"); suited=false; suitT=-1; said.hi=false; said.hmm=false; level.visible=false; lpad.group.visible=false; rocket.visible=false; leap=null; scratchT=-1; P.face=0; yay(false); waveT=-1; cool=0; edge=0; turning=false; last_=null; say(); stopScore(); Object.assign(P,{x:START.x,z:START.z,h:0,pitch:-0.12,phase:0,gait:0,intro:0,third:false}); $("#view").textContent=L.third; auto=false; leg=0; now=0; fired=0; paused=false; pend.x=pend.y=0; P.y=P.vy=0; $("#nextbtn").hidden=true; $("#count").hidden=true; mode="explore"; $("main").dataset.mode="explore"; $("#bar").style.width="0"; setPlay("pause"); }
+function audio(){ if(!ac){ac=new AudioContext();master=ac.createGain();master.gain.value=soundOn?1:0;master.connect(ac.destination); makeBeds(); renderScore().then((b)=>score=b);} ac.resume(); }
+$("#play").onclick=()=>{ audio();
+  if(mode==="title"||mode==="end"||mode==="filmEnd") reset(); else { paused=!paused; setPlay(paused?"resume":"pause"); paused?ac.suspend():ac.resume(); } };
 $("#go").onclick=()=>{ auto=true; leg=0; leap=null; if(mode==="explore") route=plan(); paused=false; ac&&ac.resume(); setPlay("pause"); };
 $("#view").onclick=()=>{ if(mode==="hop"){ P.first=!P.first; $("#view").textContent=P.first?L.third:L.first; return; } P.third=!P.third; $("#view").textContent=P.third?L.first:L.third; };
 $("#sound").onclick=()=>{soundOn=!soundOn; if(master) master.gain.value=soundOn?1:0;$("#sound").textContent=soundOn?L.soundOn:L.soundOff;};
-function applyLang(){ L=TEXT[lang]; document.documentElement.lang=lang==="pt"?"pt-BR":lang; $("#lang").textContent=L.flag; setPlay(playKey); $("#go").textContent=L.go; $("#view").textContent=P.third?L.first:L.third; $("#sound").textContent=soundOn?L.soundOn:L.soundOff; $("#hint").textContent=mode==="hop"?L.hopHint:L.hint; $("#touchhint").textContent=L.touch; $("#nextbtn").textContent=L.next+" ▶"; say(); }
+function applyLang(){ L=TEXT[lang]; document.documentElement.lang=lang==="pt"?"pt-BR":lang; $("#lang").textContent=L.flag; setPlay(playKey); $("#go").textContent=L.go; $("#films").textContent=L.films; $("#view").textContent=P.third?L.first:L.third; $("#sound").textContent=soundOn?L.soundOn:L.soundOff; $("#hint").textContent=mode==="hop"?L.hopHint:L.hint; $("#touchhint").textContent=L.touch; $("#nextbtn").textContent=L.next+" ▶"; say(); }
 $("#lang").onclick=()=>{ const all=Object.keys(TEXT); lang=all[(all.indexOf(lang)+1)%all.length]; try{localStorage.setItem("sophia-lang",lang);}catch{} applyLang(); if(ready) draw(); };
-$("#nextbtn").onclick=()=>{ ac&&ac.resume(); if(mode==="wait") startHop(); else if(mode==="cabin"&&suited) startLaunch(); $("#nextbtn").style.top=""; };
+$("#films").onclick=()=>{ if(!ready) return; audio(); paused=false; startFilm(); };
+$("#nextbtn").onclick=()=>{ ac&&ac.resume(); if(mode==="end") startFilm(); else if(mode==="wait") startHop(); else if(mode==="cabin"&&suited&&suitT>=CHANGE) startLaunch(); $("#nextbtn").style.top=""; };
 document.querySelectorAll("footer button").forEach((b)=>b.addEventListener("pointerup",()=>b.blur()));
 const KEYS={ArrowUp:"up",KeyW:"up",ArrowDown:"down",KeyS:"down",ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right"};
 addEventListener("keydown",(e)=>{ if(e.code==="Space"&&(mode==="explore"||mode==="hop")){ e.preventDefault(); if(!e.repeat) jump(); return; } const k=KEYS[e.code]; if(k&&playing()){e.preventDefault();keys.add(k);auto=false;leap=null;}});
@@ -1238,7 +1328,7 @@ function act(e){ if(paused) return; if(mode==="hop"){ scratch(); return; } if(mo
   sfx("blip");
   const mid=vp.getBoundingClientRect(), locked=document.pointerLockElement===vp;
   if(inspect(locked?mid.left+mid.width/2:e.clientX,locked?mid.top+mid.height/2:e.clientY)){ yay(false); sfx("alert"); return; }
-  if(cool<=0){ waveT=0; cool=COOLDOWN; if(!said.hi){ said.hi=true; sfx("hi"); yay(true); } }
+  if(cool<=0){ waveT=0; cool=COOLDOWN; sfx("hi"); yay(true); }
 }
 const playing=()=>mode==="explore"||mode==="hop"||mode==="cabin";
 const looks=new Map(), presses=new Map();
@@ -1275,6 +1365,6 @@ document.onvisibilitychange=()=>{ if(document.hidden&&mode!=="title"&&mode!=="en
 window.seek=(t)=>{mode="cine";$("#nextbtn").hidden=true;now=t;from={x:0,z:0.2,h:0};$("main").dataset.mode="cine";draw();};
 window.explore=(o)=>{mode="explore";Object.assign(P,{intro:1},o);$("main").dataset.mode="explore";draw();};
 window.hop=(o)=>{startHop(); if(o) Object.assign(P,o); if(o&&o.at!==undefined){const k=surfaces[o.at]; Object.assign(P,{x:k.x,z:k.z,y:k.y,floor:k.y,on:k});} draw();};
-window.cabinTest=(o)=>{enterCabin(); if(o) Object.assign(P,o); if(o&&o.suited){suited=true; suitT=o.suitT??3; P.face=P.h+pi;} draw();};
+window.cabinTest=(o)=>{enterCabin(); if(o) Object.assign(P,o); if(o&&o.suited){suited=true; suitT=o.suitT??9; P.face=P.h+pi; caught=!!o.caught;} draw();};
 window.state=()=>({h:+P.h.toFixed(2),pitch:+P.pitch.toFixed(2),waveT:+waveT.toFixed(2),cool:+cool.toFixed(1),mode,x:+P.x.toFixed(2),z:+P.z.toFixed(2),y:+P.y.toFixed(2),now:+now.toFixed(1),lang,ready,suited,at:P.at,face:+(P.face||0).toFixed(2)});
 new ResizeObserver(resize).observe(vp); applyLang(); resize();

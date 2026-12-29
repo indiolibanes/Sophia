@@ -1,4 +1,4 @@
-"""Optional real-browser check: hop every block by keyboard, board, suit up and launch.
+"""Optional real-browser check: hop every block by keyboard, board, suit up, launch and watch the film scenes.
 
 Run `npm run build` first. Requires Python Playwright with Chromium.
 """
@@ -44,6 +44,9 @@ with sync_playwright() as p:
     page.click("#nextbtn")
     until('state().mode=="end"', seconds=300)
     print("launched; errors:", errors)
+    page.click("#nextbtn")
+    until('state().mode=="filmEnd"', seconds=400)
+    print("film scenes played; errors:", errors)
 
     page.set_viewport_size({"width": 880, "height": 520})
     for name, script in [("room", "seek(7)"), ("faint", "seek(17.5)"), ("blocks", "hop({at:2})"), ("pad", "hop({at:8})")]:
