@@ -35,4 +35,6 @@ work-in-progress/
 *.mp4
 *.mov
 *.zip
+# README screenshots.
+!docs/media/*.webp
 *.7z

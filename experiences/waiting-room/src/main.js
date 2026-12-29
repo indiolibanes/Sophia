@@ -6,6 +6,7 @@ import astroData from "../assets/sophia-astronaut.glb";
 import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
 import {clone as cloneRig} from "three/addons/utils/SkeletonUtils.js";
 import {closeFlightSuit} from "./flight-suit.mjs";
+import {TEXT} from "./strings.js";
 import {createVerticalLaunchPad} from "./launch-pad.ts";
 const $=(s)=>document.querySelector(s), vp=$("#viewport"), V=(...x)=>new T.Vector3(...x), pi=Math.PI;
 const scene=new T.Scene(), cam=new T.PerspectiveCamera(62,1,0.03,40);
@@ -392,20 +393,6 @@ const ease=(x)=>{x=clamp(x);return x*x*(3-2*x)};
 const span=(t,a,b)=>ease((t-a)/(b-a));
 const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const END=30;
-const TEXT={
- pt:{flag:"PT",blocks:"Que blocos são esses? Pule até a plataforma.",hopHint:"WASD ou setas: andar e ir de lado · mouse: olhar · espaço: pular · clique: coçar a cabeça",turn:"N-047... É a minha vez?",touch:"esq.: andar · dir.: olhar",loading:"Carregando…",stand:"Levantar",pause:"Pausar",resume:"Continuar",replay:"Rever",go:"Ir sozinha",third:"Ver em 3ª pessoa",first:"Ver em 1ª pessoa",soundOn:"Som: ligado",soundOff:"Som: desligado",
-  intro:"Uma sala de espera. Uma letra que o painel não chama.",stands:"Sophia se levanta.",lead:"Leve a Sophia até o meio da sala. Ou explore à vontade.",hint:"WASD ou setas: andar · mouse: olhar · espaço: pular · clique: acenar e prender o cursor (Esc solta)",
-  prof:"Uma voz de professor ecoa: “Sophia! Há hora para tudo, mas agora não é hora para isso.”",deja:"Há algo estranho acontecendo. Parece um déjà vu...",head:"Minha cabeça dói...",what:"O QUE ESTÁ ACONTECENDO???",think:"Eu acho que...",crumple:"A sala amassa como um papel relido demais.",
-  where:"Onde... estou?",bird:"Um dos pássaros ficou.",next:"Próxima cena",journey:"Vamos começar uma nova jornada?",more:"Continua...",cabin:"A cabine. O traje está esperando.",ready_:"Agora sim.",launch:"Decolar",tries:"Tentativas"},
- en:{flag:"EN",blocks:"What are these blocks? Hop to the launch pad.",hopHint:"WASD or arrows: walk and strafe · mouse: look · space: jump · click: scratch your head",turn:"N-047... Is it my turn?",touch:"left: move · right: look",loading:"Loading…",stand:"Stand up",pause:"Pause",resume:"Resume",replay:"Replay",go:"Walk by herself",third:"Third person",first:"First person",soundOn:"Sound: on",soundOff:"Sound: off",
-  intro:"A waiting room. A letter the board never calls.",stands:"Sophia stands up.",lead:"Take Sophia to the middle of the room. Or explore freely.",hint:"WASD or arrows: walk · mouse: look · space: jump · click: wave and capture the cursor (Esc releases)",
-  prof:"A professor's voice echoes: “Sophia! There is a time for everything, and this is not the time for that.”",deja:"Something strange is going on. It feels like déjà vu...",head:"My head hurts...",what:"WHAT IS HAPPENING???",think:"I think I...",crumple:"The room crumples like a page read once too often.",
-  where:"Where... am I?",bird:"One of the birds stayed.",next:"Next scene",journey:"Shall we begin a new journey?",more:"To be continued...",cabin:"The cabin. The suit is waiting.",ready_:"Now we are ready.",launch:"Launch",tries:"Attempts"},
- it:{flag:"IT",blocks:"Che blocchi sono? Salta fino alla piattaforma.",hopHint:"WASD o frecce: camminare e spostarsi di lato · mouse: guardare · spazio: saltare · clic: grattarsi la testa",turn:"N-047... Tocca a me?",touch:"sinistra: muovi · destra: guarda",loading:"Caricamento…",stand:"Alzati",pause:"Pausa",resume:"Riprendi",replay:"Rivedi",go:"Vai da sola",third:"Terza persona",first:"Prima persona",soundOn:"Audio: acceso",soundOff:"Audio: spento",
-  intro:"Una sala d'attesa. Una lettera che il tabellone non chiama.",stands:"Sophia si alza.",lead:"Porta Sophia al centro della sala. Oppure esplora liberamente.",hint:"WASD o frecce: camminare · mouse: guardare · spazio: saltare · clic: salutare e bloccare il cursore (Esc libera)",
-  prof:"Riecheggia la voce di un professore: “Sophia! C'è un tempo per ogni cosa, ma non è questo il momento.”",deja:"Sta succedendo qualcosa di strano. Sembra un déjà vu...",head:"Mi fa male la testa...",what:"CHE COSA STA SUCCEDENDO???",think:"Credo che...",crumple:"La sala si accartoccia come un foglio riletto troppe volte.",
-  where:"Dove... sono?",bird:"Uno degli uccelli è rimasto.",next:"Prossima scena",journey:"Cominciamo un nuovo viaggio?",more:"Continua...",cabin:"La cabina. La tuta aspetta.",ready_:"Adesso sì.",launch:"Decolla",tries:"Tentativi"},
-};
 let lang="en"; try{ lang=localStorage.getItem("sophia-lang")||(navigator.language||"en").slice(0,2); }catch{} if(!TEXT[lang]) lang="en";
 let L=TEXT[lang], playKey="loading";
 function setPlay(k){ playKey=k; $("#play").textContent=L[k]; }
@@ -1224,7 +1211,7 @@ $("#play").onclick=()=>{ if(!ac){ac=new AudioContext();master=ac.createGain();ma
 $("#go").onclick=()=>{ auto=true; leg=0; leap=null; if(mode==="explore") route=plan(); paused=false; ac&&ac.resume(); setPlay("pause"); };
 $("#view").onclick=()=>{ if(mode==="hop"){ P.first=!P.first; $("#view").textContent=P.first?L.third:L.first; return; } P.third=!P.third; $("#view").textContent=P.third?L.first:L.third; };
 $("#sound").onclick=()=>{soundOn=!soundOn; if(master) master.gain.value=soundOn?1:0;$("#sound").textContent=soundOn?L.soundOn:L.soundOff;};
-function applyLang(){ L=TEXT[lang]; document.documentElement.lang=lang==="pt"?"pt-BR":lang; $("#lang").textContent="🌐 "+L.flag; setPlay(playKey); $("#go").textContent=L.go; $("#view").textContent=P.third?L.first:L.third; $("#sound").textContent=soundOn?L.soundOn:L.soundOff; $("#hint").textContent=mode==="hop"?L.hopHint:L.hint; $("#touchhint").textContent=L.touch; $("#nextbtn").textContent=L.next+" ▶"; say(); }
+function applyLang(){ L=TEXT[lang]; document.documentElement.lang=lang==="pt"?"pt-BR":lang; $("#lang").textContent=L.flag; setPlay(playKey); $("#go").textContent=L.go; $("#view").textContent=P.third?L.first:L.third; $("#sound").textContent=soundOn?L.soundOn:L.soundOff; $("#hint").textContent=mode==="hop"?L.hopHint:L.hint; $("#touchhint").textContent=L.touch; $("#nextbtn").textContent=L.next+" ▶"; say(); }
 $("#lang").onclick=()=>{ const all=Object.keys(TEXT); lang=all[(all.indexOf(lang)+1)%all.length]; try{localStorage.setItem("sophia-lang",lang);}catch{} applyLang(); if(ready) draw(); };
 $("#nextbtn").onclick=()=>{ ac&&ac.resume(); if(mode==="wait") startHop(); else if(mode==="cabin"&&suited) startLaunch(); $("#nextbtn").style.top=""; };
 document.querySelectorAll("footer button").forEach((b)=>b.addEventListener("pointerup",()=>b.blur()));

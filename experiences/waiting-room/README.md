@@ -40,6 +40,7 @@ Open `dist/index.html` in a browser. `tests/browser.py` is an optional end-to-en
 | Path | Contents |
 | --- | --- |
 | `src/main.js` | Scenes, character posing, physics, audio and interface. Splitting it by scene is the next refactor. |
+| `src/strings.js` | Interface and caption strings in the three languages. |
 | `src/launch-pad.ts` | Vertical launch pad, adapted from the portfolio. |
 | `src/flight-suit.mjs` | Suit pressure layer shader. |
 | `assets/` | Three delivery models and their [manifest](assets/manifest.json). |

@@ -2,12 +2,18 @@
   "name": "@sophia/journey",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
-  "dependencies": { "three": "0.186.1" },
-  "devDependencies": { "vite": "8.3.5" }
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.6"
+  }
 }
