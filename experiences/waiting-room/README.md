@@ -58,4 +58,4 @@ The models are optimized derivatives, versioned at the owner's request. Their pu
 
 - Not yet tested on a physical phone or a hardware GPU.
 - The sound mix has not had a listening review.
-- Eyelid deformation has not been visually qualified frame by frame. See [follow-up QA](FOLLOW_UP_QA.md).
+- The isolated blink correction has a private, reproducible candidate, but full rig and in-scene visual qualification are pending. See [follow-up QA](FOLLOW_UP_QA.md).
