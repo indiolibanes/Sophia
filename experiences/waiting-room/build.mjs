@@ -7,10 +7,11 @@ const { outputFiles } = await build({
   bundle: true,
   minify: true,
   write: false,
-  loader: { ".glb": "binary" },
+  loader: { ".glb": "binary", ".mp3": "binary" },
   logLevel: "warning",
 });
 const script = outputFiles[0].text.replaceAll("</script", "<\\/script");
 const template = await readFile("src/index.html", "utf8");
 await mkdir("dist", { recursive: true });
-await writeFile("dist/index.html", template.replace("/*BUNDLE*/", () => script));
+const font = (await readFile("assets/launch/Roguepunk.woff2")).toString("base64");
+await writeFile("dist/index.html", template.replace("/*FONT*/", font).replace("/*BUNDLE*/", () => script));
