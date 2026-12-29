@@ -9,7 +9,7 @@
   <img src="docs/media/waiting-room-pad.webp" width="49%" alt="The Eclipse Runner on its launch pad">
 </p>
 
-The private lab for **Sophia**, a small ivory-and-navy fox: her character canon, animation code and interactive stories. The [Horologiarius portfolio](https://github.com/indiolibanes/portfolio) is a consumer of approved releases, not the source of truth for her development.
+The private lab for **Sophia**, a small ivory-and-navy fox: her character canon, animation code and interactive stories. The [portfolio](https://github.com/indiolibanes/portfolio) is a consumer of approved releases, not the source of truth for her development.
 
 ## Experiences
 
