@@ -11,7 +11,7 @@ import {buildOrbitReading} from "./orbit-reading.js";
 import {buildRecDeck} from "./rec-deck.js";
 import {buildTransformation, CHANGE, SWAP} from "./transformation.js";
 import {TEXT} from "./strings.js";
-import {sampleWakeMemories,sampleMemoryFlight,MEMORY_CUTAWAY} from "./memory-bird.mjs";
+import {sampleWakeMemories,sampleMemoryFlight,MEMORY_CUTAWAY,MEMORY_SATURN} from "./memory-bird.mjs";
 import {createSaturnScene} from "./sophia-saturn-scene.ts";
 import s0 from "../assets/launch/0.mp3";
 import s1 from "../assets/launch/1.mp3";
@@ -983,7 +983,7 @@ earth.add(new T.Mesh(new T.SphereGeometry(1,96,64),new T.ShaderMaterial({uniform
  }`})));
 const air=new T.Mesh(new T.SphereGeometry(1.035,96,64),new T.ShaderMaterial({uniforms:earthUniforms,vertexShader:earthVertex,side:T.BackSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
   fragmentShader:`uniform vec3 sun; varying vec3 n; varying vec3 v; void main(){float e=clamp(-dot(n,v)*3.6,0.,1.); gl_FragColor=vec4(.18,.45,1.,pow(e,2.)*(.25+.75*smoothstep(-.3,.6,dot(n,sun))));}`})); earth.add(air);
-const PAD_AT=200, FLY=13, SAT=24;
+const PAD_AT=200, FLY=13, SAT=MEMORY_SATURN;
 function renderLaunch(u){
   showTries(false); $("main").classList.add("launch"); stage(true); useRig("suit"); paws.forEach((g)=>g.visible=false); body.visible=false; fox.visible=false; ring.visible=false;
   space.add(rocket,lpad.group); hatch.visible=u<2; rocket.visible=true; lpad.group.visible=u<FLY;
