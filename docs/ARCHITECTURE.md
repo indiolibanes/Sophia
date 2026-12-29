@@ -9,6 +9,7 @@
 | Core | [ActiveSceneClock](../packages/core/active-scene-clock.mjs) is a standalone ECMAScript module. It accepts timestamps and returns elapsed active seconds. |
 | Host adapter | Journey owns its event listeners, viewport, reduced-motion behavior, pause controls, asset loading, accessibility, rendering and cleanup. A viewer host mounts an approved build independently. |
 | Experience | The standalone [Journey](../experiences/journey/) owns the launch, camera, effects, audio adapter, and its Saturn scene. It shares the clock and Saturn sampler already in this repository. Lab, Methods, banner and Detective can use WebP or SVG on their own. |
+| Experience | [The Waiting Room](../experiences/waiting-room/) is a self-contained story with its own delivery models and [asset manifest](../experiences/waiting-room/assets/manifest.json). It does not use the shared clock yet. |
 | Assets | [Example manifest](../assets/manifests/example.json) records approval state independently of the runtime. Asset payloads and sources stay with their current custodians. |
 
 A future Three.js adapter should receive a renderer or use the host's existing Three.js dependency, keeping one Three.js version per consumer bundle. It should preserve the existing lazy loading, fallback UI, accessibility, context-loss handling and reduced-motion behavior. WebP and SVG hosts can stay entirely outside that adapter. Add an experience folder or package only when actual shared code and a tested consumer justify it.

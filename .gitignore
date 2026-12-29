@@ -22,6 +22,8 @@ work-in-progress/
 *.usdz
 *.stl
 *.glb
+# Delivery models approved for versioning; see each experience manifest.
+!experiences/waiting-room/assets/*.glb
 *.gltf
 *.bin
 
