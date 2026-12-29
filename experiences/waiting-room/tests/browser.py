@@ -44,7 +44,8 @@ with sync_playwright() as p:
     page.click("#nextbtn")
     until('state().mode=="end"', seconds=300)
     print("launched; errors:", errors)
-    page.click("#nextbtn")
+    assert not page.locator("#nextbtn").is_visible(), "Saturn must remain the finale"
+    page.click("#films")
     until('state().mode=="filmEnd"', seconds=400)
     print("film scenes played; errors:", errors)
 

@@ -986,7 +986,7 @@ function renderLaunch(u){
   r.render(space,spaceCam); clearMem();
   const n=$("#count"), sec=Math.floor(u-3.4); n.hidden=!(sec>=0&&sec<6); if(!n.hidden) n.textContent=5-sec;
   $("#black").style.opacity=Math.max(1-span(u,0,1.4),span(u,FLY-0.7,FLY)*(1-span(u,FLY,FLY+1)),span(u,SAT-0.7,SAT)*(1-span(u,SAT,SAT+1)));
-  $("#nextbtn").hidden=mode!=="end"; $("#hint").hidden=true;
+  $("#nextbtn").hidden=true; $("#hint").hidden=true;
   let cap="", a=0;
   for(const [x0,x1,key_] of [[0.8,3.2,"window"],[31,35,"journey"],[36.5,99,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
   overlay(cap,0,0,false,a);
@@ -1344,7 +1344,7 @@ function tick(ts){ const dt=Math.min(0.1,(ts-last)/1000||0); last=ts; requestAni
   if(mode==="explore"){ walkStep(dt); if(mode==="explore") renderExplore(); return; }
   const before=now; now+=dt; if(before<WEND&&now>=WEND){ now=WEND; yay(false); startHop(); return; } while(fired<events.length&&events[fired][0]<=now) events[fired++][1]();
   renderCine(Math.min(now,CINE)); $("#bar").style.width=(100*Math.min(now,CINE)/CINE)+"%";
-  if(now>=CINE){mode="end";setPlay("replay"); $("#nextbtn").textContent=L.next+" ▶"; $("#nextbtn").hidden=false;}
+  if(now>=CINE){mode="end";setPlay("replay"); $("#nextbtn").hidden=true;}
 }
 requestAnimationFrame(tick);
 function reset(){ $("main").classList.remove("launch"); blush(0); bust.visible=true; $("#jumpbtn").style.visibility=""; $("#tries").hidden=true; falls=0; $("#nextbtn").style.top=""; auto=false; useRig("mascot"); suited=false; suitT=-1; said.hi=false; said.hmm=false; level.visible=false; lpad.group.visible=false; rocket.visible=false; leap=null; scratchT=-1; P.face=0; yay(false); waveT=-1; cool=0; edge=0; turning=false; last_=null; say(); stopScore(); Object.assign(P,{x:START.x,z:START.z,h:0,pitch:-0.12,phase:0,gait:0,intro:0,third:false}); $("#view").textContent=L.third; auto=false; leg=0; now=0; fired=0; paused=false; pend.x=pend.y=0; P.y=P.vy=0; $("#nextbtn").hidden=true; $("#count").hidden=true; mode="explore"; $("main").dataset.mode="explore"; $("#bar").style.width="0"; setPlay("pause"); }
@@ -1357,7 +1357,7 @@ $("#sound").onclick=()=>{soundOn=!soundOn; if(master) master.gain.value=soundOn?
 function applyLang(){ L=TEXT[lang]; document.documentElement.lang=lang==="pt"?"pt-BR":lang; $("#lang").textContent=L.flag; setPlay(playKey); $("#go").textContent=L.go; $("#films").textContent=L.films; $("#view").textContent=P.third?L.first:L.third; $("#sound").textContent=soundOn?L.soundOn:L.soundOff; $("#hint").textContent=mode==="hop"?L.hopHint:L.hint; $("#touchhint").textContent=L.touch; $("#nextbtn").textContent=L.next+" ▶"; say(); }
 $("#lang").onclick=()=>{ const all=Object.keys(TEXT); lang=all[(all.indexOf(lang)+1)%all.length]; try{localStorage.setItem("sophia-lang",lang);}catch{} applyLang(); if(ready) draw(); };
 $("#films").onclick=()=>{ if(!ready) return; audio(); paused=false; startFilm(); };
-$("#nextbtn").onclick=()=>{ ac&&ac.resume(); if(mode==="end") startFilm(); else if(mode==="wait") startHop(); else if(mode==="cabin"&&suited&&suitT>=CHANGE) startLaunch(); $("#nextbtn").style.top=""; };
+$("#nextbtn").onclick=()=>{ ac&&ac.resume(); if(mode==="wait") startHop(); else if(mode==="cabin"&&suited&&suitT>=CHANGE) startLaunch(); $("#nextbtn").style.top=""; };
 document.querySelectorAll("footer button").forEach((b)=>b.addEventListener("pointerup",()=>b.blur()));
 const KEYS={ArrowUp:"up",KeyW:"up",ArrowDown:"down",KeyS:"down",ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right"};
 addEventListener("keydown",(e)=>{ if(e.code==="Space"&&(mode==="explore"||mode==="hop")){ e.preventDefault(); if(!e.repeat) jump(); return; } const k=KEYS[e.code]; if(k&&playing()){e.preventDefault();keys.add(k);auto=false;leap=null;}});

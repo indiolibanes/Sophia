@@ -12,7 +12,7 @@ This is a **private prototype**. It builds to one HTML file that runs offline.
 4. **Origami blocks.** Jump to the launch pad. A counter records falls.
 5. **Recreation Deck.** A mission badge waits above a stand. Walking to it starts her transformation into the blue flight uniform; afterwards she can catch the brass ball, which arms the Fold Drive.
 6. **Launch and passage past Saturn.**
-7. **Film scenes.** Orbit reading and the zero-gravity drift on the Recreation Deck. The "Scenes" button plays them directly.
+7. **Optional film scenes.** Orbit reading and the zero-gravity drift on the Recreation Deck are available only through "Scenes"; the main story ends at Saturn.
 
 ## Controls
 
@@ -52,9 +52,10 @@ Open `dist/index.html` in a browser. `tests/browser.py` is an optional end-to-en
 
 ## Assets and audio
 
-The models are optimized derivatives, versioned at the owner's request. Their publication and license status are pending, and the repository's MIT code license does not by itself cover them. All sound is synthesized with Web Audio; there are no audio files.
+The models are optimized derivatives, versioned at the owner's request. Their publication and license status are pending, and the repository's MIT code license does not by itself cover them. Most sound is synthesized with Web Audio; the countdown and engine use the samples credited in [launch assets](assets/launch/CREDITS.md). The embedded Roguepunk webfont license has not been verified for this particular file and distribution.
 
 ## Known gaps
 
 - Not yet tested on a physical phone or a hardware GPU.
 - The sound mix has not had a listening review.
+- Eyelid deformation has not been visually qualified frame by frame. See [follow-up QA](FOLLOW_UP_QA.md).
