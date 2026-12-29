@@ -5,7 +5,8 @@ import rocketData from "../assets/eclipse-runner.glb";
 import astroData from "../assets/sophia-astronaut.glb";
 import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
 import {closeFlightSuit} from "./flight-suit.mjs";
-import {knitSweater} from "./sweater.js";
+import {clone as cloneRig} from "three/addons/utils/SkeletonUtils.js";
+import {dressFlightUniform, CLOTH} from "./flight-uniform.mjs";
 import {buildOrbitReading} from "./orbit-reading.js";
 import {buildRecDeck} from "./rec-deck.js";
 import {buildTransformation, CHANGE, SWAP} from "./transformation.js";
@@ -567,7 +568,7 @@ for(let i=0;i<11;i++) birds.push({g:bird(),x:(rnd()-.5)*2.6,y:-1.1-rnd()*.9,z:-.
 // ---------- Sophia (clean mascot v1.6.1) ----------
 const K=1.5, EYE=1.0;
 const fox=new T.Group(); scene.add(fox); fox.visible=false;
-let wear=()=>{}, B={}, rest=new Map(), faces=[], tailGlow=new Map(), ready=false; const RIG={};
+let B={}, rest=new Map(), faces=[], tailGlow=new Map(), ready=false; const RIG={};
 const tailLight=new T.PointLight(0xffc04a,0,4.5,1.4); scene.add(tailLight);
 const flare=texture(64,(c)=>{const g=c.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,"#ffe9a8");g.addColorStop(.35,"#ffc04a88");g.addColorStop(1,"#ffc04a00");c.fillStyle=g;c.fillRect(0,0,64,64);});
 const flares=[0,1,2].map(()=>{const f=new T.Sprite(new T.SpriteMaterial({map:flare,transparent:true,opacity:0,depthWrite:false,depthTest:false,blending:T.AdditiveBlending}));scene.add(f);return f;});
@@ -579,15 +580,24 @@ function blinkTail(amount,time){
   ["Tail_02","Tail_04","Tail_06"].forEach((n,i)=>{const b=B["POC_"+n]; if(!b) return; b.getWorldPosition(flares[i].position); flares[i].scale.setScalar(0.38+0.3*k); flares[i].material.opacity=fox.visible?k*0.55:0; if(i===1) tailLight.position.copy(flares[i].position);});
 }
 function useRig(name){ const rig=RIG[name]; if(!rig) return; ({B,rest,faces,tailGlow}=rig); for(const k in RIG) RIG[k].model.visible=RIG[k]===rig; }
+// Two suited rigs from the same kit: the white one with its helmet for the launch,
+// and the blue flight uniform for the deck and the film scenes.
 function setupSuit(g){
-  const model=g.scene, rig={model,B:{},rest:new Map(),faces:[],tailGlow:new Map()};
-  closeFlightSuit(model);
+  const flight=cloneRig(g.scene);
+  flight.traverse((o)=>{ if(o.isMesh&&o.material.name==="tripo_mat_315c0594") o.material=o.material.clone(); });
+  addSuit("suit",g.scene,new T.Color().setRGB(0.037,0.055,0.112));
+  addSuit("flight",flight,new T.Color(CLOTH));
+}
+function addSuit(name,model,nylon){
+  const rig={model,B:{},rest:new Map(),faces:[],tailGlow:new Map()};
+  closeFlightSuit(model,nylon);
   model.traverse((o)=>{ if(o.isMesh){ o.frustumCulled=false; if(o.morphTargetDictionary) rig.faces.push(o); for(const m of [].concat(o.material)) if(/TailConstellation/i.test(m.name)) rig.tailGlow.set(m,m.emissiveIntensity);
       if(o.name.startsWith("Helmet_Glass")){ const v=o.material; v.side=T.FrontSide; v.transparent=true; v.depthWrite=false; v.opacity=0.16; } }
     if(o.isBone){ rig.B[o.name.replace(/^mixamorig:?/,"")]=o; rig.rest.set(o,o.quaternion.clone()); } });
   model.scale.setScalar(K); const holder=new T.Group(); holder.add(model); fox.add(holder); const keep=[fox.position.clone(),fox.rotation.clone()]; fox.position.set(0,0,0); fox.rotation.set(0,0,0); fox.updateMatrixWorld(true);
   const bb=new T.Box3().setFromObject(model,true); model.position.y=-bb.min.y; fox.updateMatrixWorld(true); const hips=wp(rig.B.Hips); model.position.x-=hips.x; model.position.z-=hips.z;
-  model.updateMatrixWorld(true); model.visible=false; RIG.suit=rig; fox.position.copy(keep[0]); fox.rotation.copy(keep[1]);
+  model.updateMatrixWorld(true); if(name==="flight") dressFlightUniform(T,model,rig.B,card);
+  model.visible=false; RIG[name]=rig; fox.position.copy(keep[0]); fox.rotation.copy(keep[1]);
 }
 function face(w){ for(const m of faces) for(const [n,i] of Object.entries(m.morphTargetDictionary)) if(!/Blush|Tears/.test(n)) m.morphTargetInfluences[i]=clamp(w[n]||0); }
 const loader=new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
@@ -598,7 +608,7 @@ loader.parse(foxData.buffer,"",async (g)=>{
   const box3=new T.Box3().setFromObject(fox,true); g.scene.position.y=-box3.min.y;
   fox.updateMatrixWorld(true); const hips=wp(B.Hips); g.scene.position.x-=hips.x; g.scene.position.z-=hips.z; // the file is not centred
   ready=true; calibrate(); ready=false;
-  RIG.mascot={model:g.scene,B,rest,faces,tailGlow}; wear=knitSweater(T,g.scene);
+  RIG.mascot={model:g.scene,B,rest,faces,tailGlow}; 
   try{ const [rk,as]=await Promise.all([parse(rocketData),parse(astroData)]); setupRocket(rk); setupSuit(as); }catch(e){ console.error(e); $("#cap").textContent="Could not load the rocket."; return; }
   ready=true; $("#play").disabled=false; setPlay("stand"); draw();
 },(e)=>{ $("#cap").textContent="Could not load Sophia."; console.error(e); });
@@ -712,7 +722,7 @@ function overlay(cap,veil=0,next=0,pale=false,alpha=1){
 const clearMem=()=>mc.clearRect(0,0,mem.width,mem.height);
 
 function renderExplore(){
-  stage(false); useRig("mascot"); wear(false); labMode(0,0); $("#nextbtn").hidden=true; $("#count").hidden=true;
+  stage(false); useRig("mascot"); labMode(0,0); $("#nextbtn").hidden=true; $("#count").hidden=true;
   $("#black").style.opacity=0;
   blinkTail(0,0); foldPeople(0); ring.visible=true; ring.material.opacity=0.55+0.3*Math.sin(clock*3);
   const standing=P.intro<1;
@@ -887,7 +897,7 @@ function surreal(t){
 }
 let falls=0;
 function showTries(on=true){ const el=$("#tries"); el.hidden=!on; el.textContent=L.tries+": "+falls; }
-function renderHop(){ wear(false);
+function renderHop(){
   $("#jumpbtn").style.visibility="";
   showTries();
   stage(true); useRig("mascot"); level.visible=true; lpad.group.visible=true; rocket.visible=true; rocket.position.set(PAD.x,BASE,PAD.z); hatch.visible=true; engines(false,P.t);
@@ -936,7 +946,7 @@ const FILM={read:8, end:15.5};
 const lens=(deg)=>{ cam.fov=360/pi*Math.atan(Math.tan(deg*pi/360)*clamp(1.15/cam.aspect,1,2.1)); };
 const blush=(v)=>faces.forEach((m)=>{ const i=m.morphTargetDictionary.Blush; if(i!==undefined) m.morphTargetInfluences[i]=v; });
 function readScene(t){
-  stage(3); useRig("mascot"); wear(true);
+  stage(3); useRig("flight");
   const lookUp=span(t,0,0.9)*(1-span(t,1,1.8))+span(t,3,3.5)*(1-span(t,4.3,4.9))+span(t,6,6.9);
   const lifting=span(t,4.9,5.5)*(1-span(t,5.6,6.2)), breath=reduced?0:Math.sin(t*2.2)*0.006;
   pose({x:0,z:0,h:pi-0.45,sit:1,time:t,mood:{Curious:span(t,3,3.5)*(1-span(t,4.3,4.9)),Smile:span(t,6.4,7.4),Thoughtful:span(t,1.4,2)*(1-span(t,3,3.4))}});
@@ -960,7 +970,7 @@ function readScene(t){
 }
 const along=(t,keys)=>{ let i=1; while(i<keys.length-1&&t>keys[i][0]) i++; const [a,p]=keys[i-1],[b,q]=keys[i], k=span(t,a,b); return p.map((v,n)=>v+(q[n]-v)*k); };
 function driftScene(t){
-  stage(2); useRig("mascot"); wear(true); magic.update(-1,0,0); bust.visible=false;
+  stage(2); useRig("flight"); magic.update(-1,0,0); bust.visible=false;
   const at=along(t,[[0,[-0.8,0.32,-0.9]],[1.3,[-0.72,0.38,-0.9]],[1.8,[-0.98,0.3,-1.05]],[3.3,[0.18,0.62,-0.95]],[5.4,[0.42,0.42,-0.8]],[7.5,[0.02,0.3,-0.75]]]);
   const paw=along(t,[[0,[0]],[1,[1]],[1.5,[0]],[2.4,[0]],[3.1,[1]],[3.9,[0]]])[0];
   const roll=reduced?-0.25:-along(t,[[0,[0]],[1.8,[0.12]],[3.3,[0.5]],[5.6,[pi*2-0.5]],[7.5,[pi*2+0.18]]])[0];
@@ -999,7 +1009,7 @@ window.filmTest=(t)=>{ mode="filmEnd"; $("main").dataset.mode="film"; $("#nextbt
 // ---------- the cabin, where the suit waits ----------
 const cabin=new T.Scene(); cabin.background=new T.Color(0x151a33);
 cabin.add(new T.HemisphereLight(0xeaf0ff,0x2b3350,1.75)); { const d=new T.DirectionalLight(0xfff0d8,1.25); d.position.set(1,3,2); cabin.add(d); }
-const crescent=card(256,256,(c)=>{ c.fillStyle="#ffdf8a"; c.beginPath(); c.arc(128,128,96,0,7); c.fill(); c.globalCompositeOperation="destination-out"; c.beginPath(); c.arc(172,104,86,0,7); c.fill(); }); const emblem=new T.Sprite(new T.SpriteMaterial({map:crescent,transparent:true})); emblem.scale.setScalar(0.5); const bust=new T.Group(); cabin.add(bust); bust.position.set(0,0,-1.15);
+const emblem=new T.Sprite(new T.SpriteMaterial({map:card(256,256,(c)=>{ c.fillStyle="#cfd6e2"; c.beginPath(); c.arc(128,128,124,0,7); c.fill(); c.fillStyle="#18213f"; c.beginPath(); c.arc(128,128,100,0,7); c.fill(); c.fillStyle="#8fe0e8"; c.beginPath(); c.moveTo(128,50); c.lineTo(196,190); c.lineTo(128,154); c.lineTo(60,190); c.closePath(); c.fill(); }),transparent:true})); emblem.scale.setScalar(0.5); const bust=new T.Group(); cabin.add(bust); bust.position.set(0,0,-1.15);
 const view_=card(512,512,()=>{}); 
 function paintWindow(t,flying){ const c=view_.image.getContext("2d"); c.fillStyle="#0b0d26"; c.fillRect(0,0,512,512); let n=17; for(let i=0;i<90;i++){ n=(n*16807)%2147483647; const x=n%512; n=(n*16807)%2147483647; const y=(n%512+(flying?t*(60+i%5*30):0))%512; c.fillStyle="#ffe9b0"; c.fillRect(x,y,2+(i%3),flying?10+(i%4)*5:2+(i%3)); }
   if(flying){ const x=300, y=200+Math.sin(t)*6; c.fillStyle="#d9b77a"; c.beginPath(); c.arc(x,y,78,0,7); c.fill(); c.fillStyle="#b9935a"; for(const dy of [-34,-6,30]) c.fillRect(x-70,y+dy,140,9); c.strokeStyle="#efe0b8"; c.lineWidth=14; c.beginPath(); c.ellipse(x,y,150,40,-0.35,0,pi*2); c.stroke(); c.fillStyle="#d9b77a"; c.beginPath(); c.arc(x,y,78,pi+0.1-0.35,2*pi-0.1-0.35); c.fill(); }
@@ -1013,11 +1023,11 @@ function cabinView(u,flying){
   stage(2); bust.visible=true; blush(0); paws.forEach((g)=>g.visible=false); body.visible=false; ring.visible=false; fox.visible=ready; paintWindow(u,flying);
   const k=clamp(0.95/cam.aspect,1,1.7); let fov=58;
   emblem.position.y=0.75+Math.sin(u*2)*0.05;
-  if(flying){ useRig("suit"); wear(false); bust.visible=true; emblem.visible=false; magic.update(-1,0,0); deck.setReady(true);
+  if(flying){ useRig("suit"); bust.visible=true; emblem.visible=false; magic.update(-1,0,0); deck.setReady(true);
     pose({x:0.35,z:-0.55,h:pi-0.35,time:u,mood:{Smile:span(u,14,14.8),Curious:1-span(u,14,15)}}); blinkTail(0,0);
     cam.position.set(0.3,1.25,1.5); cam.lookAt(0.05,1,-1.6); deck.update(u,{away:span(u,13,22)}); }
   else{
-    const changing=suitT>=0&&suitT<CHANGE, swapped=suited&&suitT>=SWAP; useRig("mascot"); wear(swapped); emblem.visible=!suited;
+    const changing=suitT>=0&&suitT<CHANGE, swapped=suited&&suitT>=SWAP; useRig(swapped?"flight":"mascot"); emblem.visible=!suited;
     const calm=reduced, rise=changing?span(suitT,0,1.1)*(1-span(suitT,3.1,3.9)):0;
     const spins=calm||!changing?0:(span(suitT,0.4,SWAP)+span(suitT,SWAP,3.5))*pi*4;
     pose({x:P.x,z:P.z,h:P.face+spins,phase:P.phase,gait:changing?0:P.gait,time:P.t,lift:rise*0.3,spread:rise,wave:caught?0:span(suitT,3.7,4.1)*(1-span(suitT,4.5,CHANGE)),mood:{Surprised:changing&&suitT<SWAP?0.6:0,Smile:swapped?1:0}});
@@ -1283,7 +1293,7 @@ function tick(ts){ const dt=Math.min(0.1,(ts-last)/1000||0); last=ts; requestAni
   if(now>=CINE){mode="end";setPlay("replay"); $("#nextbtn").textContent=L.next+" ▶"; $("#nextbtn").hidden=false;}
 }
 requestAnimationFrame(tick);
-function reset(){ wear(false); blush(0); bust.visible=true; $("#jumpbtn").style.visibility=""; $("#tries").hidden=true; falls=0; $("#nextbtn").style.top=""; auto=false; useRig("mascot"); suited=false; suitT=-1; said.hi=false; said.hmm=false; level.visible=false; lpad.group.visible=false; rocket.visible=false; leap=null; scratchT=-1; P.face=0; yay(false); waveT=-1; cool=0; edge=0; turning=false; last_=null; say(); stopScore(); Object.assign(P,{x:START.x,z:START.z,h:0,pitch:-0.12,phase:0,gait:0,intro:0,third:false}); $("#view").textContent=L.third; auto=false; leg=0; now=0; fired=0; paused=false; pend.x=pend.y=0; P.y=P.vy=0; $("#nextbtn").hidden=true; $("#count").hidden=true; mode="explore"; $("main").dataset.mode="explore"; $("#bar").style.width="0"; setPlay("pause"); }
+function reset(){ blush(0); bust.visible=true; $("#jumpbtn").style.visibility=""; $("#tries").hidden=true; falls=0; $("#nextbtn").style.top=""; auto=false; useRig("mascot"); suited=false; suitT=-1; said.hi=false; said.hmm=false; level.visible=false; lpad.group.visible=false; rocket.visible=false; leap=null; scratchT=-1; P.face=0; yay(false); waveT=-1; cool=0; edge=0; turning=false; last_=null; say(); stopScore(); Object.assign(P,{x:START.x,z:START.z,h:0,pitch:-0.12,phase:0,gait:0,intro:0,third:false}); $("#view").textContent=L.third; auto=false; leg=0; now=0; fired=0; paused=false; pend.x=pend.y=0; P.y=P.vy=0; $("#nextbtn").hidden=true; $("#count").hidden=true; mode="explore"; $("main").dataset.mode="explore"; $("#bar").style.width="0"; setPlay("pause"); }
 function audio(){ if(!ac){ac=new AudioContext();master=ac.createGain();master.gain.value=soundOn?1:0;master.connect(ac.destination); makeBeds(); renderScore().then((b)=>score=b);} ac.resume(); }
 $("#play").onclick=()=>{ audio();
   if(mode==="title"||mode==="end"||mode==="filmEnd") reset(); else { paused=!paused; setPlay(paused?"resume":"pause"); paused?ac.suspend():ac.resume(); } };

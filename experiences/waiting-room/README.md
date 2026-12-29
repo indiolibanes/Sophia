@@ -10,7 +10,7 @@ This is a **private prototype**. It builds to one HTML file that runs offline.
 2. **Memories.** She holds her head, her tail flashes, and the room crumples into paper.
 3. **Waking in the void.**
 4. **Origami blocks.** Jump to the launch pad. A counter records falls.
-5. **Recreation Deck.** A crescent waits above a stand. Walking to it starts her transformation into the teal crescent sweater; afterwards she can catch the brass ball, which arms the Fold Drive.
+5. **Recreation Deck.** A mission badge waits above a stand. Walking to it starts her transformation into the blue flight uniform; afterwards she can catch the brass ball, which arms the Fold Drive.
 6. **Launch and passage past Saturn.**
 7. **Film scenes.** Orbit reading and the zero-gravity drift on the Recreation Deck. The "Scenes" button plays them directly.
 
@@ -43,8 +43,7 @@ Open `dist/index.html` in a browser. `tests/browser.py` is an optional end-to-en
 | `src/main.js` | Scenes, character posing, physics, audio and interface. Splitting it by scene is the next refactor. |
 | `src/strings.js` | Interface and caption strings in the three languages. |
 | `src/launch-pad.ts` | Vertical launch pad, adapted from the portfolio. |
-| `src/flight-suit.mjs` | Suit pressure layer shader. |
-| `src/sweater.js` | The crescent sweater, knitted over the mascot's skin by shader. |
+| `src/flight-suit.mjs`, `src/flight-uniform.mjs` | Suit pressure layer shader and the blue flight uniform with its details. |
 | `src/orbit-reading.js` | Set of the orbit reading scene. |
 | `src/rec-deck.js` | The Recreation Deck, rebuilt from the film stills. |
 | `src/transformation.js` | Effects of the suit-up sequence. |

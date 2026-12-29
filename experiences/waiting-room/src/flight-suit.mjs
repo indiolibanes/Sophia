@@ -3,7 +3,7 @@ import { Float32BufferAttribute, MathUtils } from 'three';
 // The supplied kit has rigid decorative panels with gaps behind the torso
 // and at the joints. A pressure layer follows the original skinned surface
 // underneath them, including the articulated hips, wrists and knees.
-export function closeFlightSuit(flight) {
+export function closeFlightSuit(flight, color) {
   flight.traverse((mesh) => {
     if (!mesh.isSkinnedMesh || mesh.material.name !== 'tripo_mat_315c0594') return;
     const { skinIndex, skinWeight, position } = mesh.geometry.attributes;
@@ -21,15 +21,16 @@ export function closeFlightSuit(flight) {
       lining[vertex] = MathUtils.smoothstep(weight, 0.14, 0.55);
     }
     mesh.geometry.setAttribute('pressureLayer', new Float32BufferAttribute(lining, 1));
+    const nylon = { value: color };
     mesh.material.onBeforeCompile = (shader) => {
+      shader.uniforms.uNylon = nylon;
       shader.vertexShader = 'attribute float pressureLayer; varying float vPressureLayer;\n'
         + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPressureLayer = pressureLayer;');
-      shader.fragmentShader = 'varying float vPressureLayer;\n'
+      shader.fragmentShader = 'uniform vec3 uNylon; varying float vPressureLayer;\n'
         + shader.fragmentShader.replace(
           '#include <map_fragment>',
           `#include <map_fragment>
-           vec3 nylon = vec3(0.028, 0.095, 0.40);
-           diffuseColor.rgb = mix(diffuseColor.rgb, nylon, vPressureLayer);`,
+           diffuseColor.rgb = mix(diffuseColor.rgb, uNylon, vPressureLayer);`,
         );
     };
   });
