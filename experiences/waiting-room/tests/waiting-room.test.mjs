@@ -18,15 +18,7 @@ test("delivery models match the manifest", async () => {
 });
 
 test("every language has the same interface strings", async () => {
-  const source = await readFile(at("src/main.js"), "utf8");
-  const start = source.indexOf("const TEXT=");
-  const open = source.indexOf("{", start);
-  let depth = 0, end = open;
-  for (; end < source.length; end += 1) {
-    if (source[end] === "{") depth += 1;
-    else if (source[end] === "}" && (depth -= 1) === 0) break;
-  }
-  const text = new Function(`return (${source.slice(open, end + 1)});`)();
+  const { TEXT: text } = await import(at("src/strings.js"));
   const keys = (lang) => Object.keys(text[lang]).sort();
   assert.deepEqual(keys("en"), keys("pt"));
   assert.deepEqual(keys("it"), keys("pt"));

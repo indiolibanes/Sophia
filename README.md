@@ -1,4 +1,13 @@
-# Sophia
+<p align="center"><img src="experiences/waiting-room/src/favicon.svg" width="72" alt=""></p>
+
+<h1 align="center">Sophia</h1>
+
+<p align="center"><a href="https://github.com/indiolibanes/Sophia/actions/workflows/test.yml"><img src="https://github.com/indiolibanes/Sophia/actions/workflows/test.yml/badge.svg" alt="Test status"></a></p>
+
+<p align="center">
+  <img src="docs/media/waiting-room-blocks.webp" width="49%" alt="Sophia on origami blocks floating in a starry void">
+  <img src="docs/media/waiting-room-pad.webp" width="49%" alt="The Eclipse Runner on its launch pad">
+</p>
 
 The private lab for **Sophia**, a small ivory-and-navy fox: her character canon, animation code and interactive stories. The [Horologiarius portfolio](https://github.com/indiolibanes/portfolio) is a consumer of approved releases, not the source of truth for her development.
 
@@ -8,6 +17,19 @@ The private lab for **Sophia**, a small ivory-and-navy fox: her character canon,
 | --- | --- | --- |
 | [The Waiting Room](experiences/waiting-room/) | Playable story: waiting room, origami void, suit-up and launch | Current prototype |
 | [Journey](experiences/journey/) | Night launch of the Eclipse Runner and passage by Saturn | Kept as source material for the next scene |
+
+## Quick start
+
+Use Node 22.12 or newer.
+
+```sh
+cd experiences/waiting-room
+npm ci && npm run build   # then open dist/index.html
+```
+
+## Built with
+
+Three.js 0.188, esbuild (The Waiting Room), Vite (Journey), glTF Transform with meshopt and WebP for the models, and Web Audio for synthesized sound.
 
 ## Layout
 
