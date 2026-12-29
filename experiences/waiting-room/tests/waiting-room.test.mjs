@@ -27,6 +27,11 @@ test("every language has the same interface strings", async () => {
 test("the build is one self-contained page within budget", async () => {
   const html = await readFile(at("dist/index.html"), "utf8");
   assert.ok(!html.includes("/*BUNDLE*/"));
+  assert.ok(!html.includes("/*FONT*/"));
+  assert.ok(!html.includes("/*FONT_LICENSE*/"));
+  assert.match(html, /font-family:\x27Rubik Glitch\x27/);
+  assert.match(html, /SIL OPEN FONT LICENSE Version 1\.1/);
+  assert.ok(!html.includes("Roguepunk"));
   assert.ok(!/<(script|link)[^>]+(src|href)=["']https?:/i.test(html));
   assert.ok((await stat(at("dist/index.html"))).size < 10 * 1024 * 1024);
 });

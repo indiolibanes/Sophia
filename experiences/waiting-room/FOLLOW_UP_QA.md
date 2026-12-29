@@ -2,7 +2,7 @@
 
 ## Editorial decision
 
-The main story ends at Saturn. Orbit reading and zero-gravity recreation remain accessible through "Scenes" as optional vignettes; neither is deleted. Preserve the dark, restrained atmosphere of the original film and launch. Do not use song lyrics in dialogue. No bird changes are authorized by this PR.
+The main story ends at Saturn. Orbit reading and zero-gravity recreation remain accessible through "Scenes" as optional vignettes; neither is deleted. Preserve the dark, restrained atmosphere of the original film and launch. Do not use song lyrics in dialogue. The owner approved the memory-bird symbolism: the other birds recede, one remains, then the same object reappears aboard the ship and turns toward the porthole before Saturn. The cutaway is deliberately restrained and preserves the exterior launch and ending.
 
 ## Eyelid investigation
 

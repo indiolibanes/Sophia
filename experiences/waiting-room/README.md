@@ -11,7 +11,7 @@ This is a **private prototype**. It builds to one HTML file that runs offline.
 3. **Waking in the void.**
 4. **Origami blocks.** Jump to the launch pad. A counter records falls.
 5. **Recreation Deck.** A mission badge waits above a stand. Walking to it starts her transformation into the blue flight uniform; afterwards she can catch the brass ball, which arms the Fold Drive.
-6. **Launch and passage past Saturn.**
+6. **Launch and passage past Saturn.** One surviving origami memory reappears aboard the ship, turns toward the porthole when Sophia asks where they are going, and leads into the Saturn reveal.
 7. **Optional film scenes.** Orbit reading and the zero-gravity drift on the Recreation Deck are available only through "Scenes"; the main story ends at Saturn.
 
 ## Controls
@@ -52,7 +52,7 @@ Open `dist/index.html` in a browser. `tests/browser.py` is an optional end-to-en
 
 ## Assets and audio
 
-The models are optimized derivatives, versioned at the owner's request. Their publication and license status are pending, and the repository's MIT code license does not by itself cover them. Most sound is synthesized with Web Audio; the countdown and engine use the samples credited in [launch assets](assets/launch/CREDITS.md). The embedded Roguepunk webfont license has not been verified for this particular file and distribution.
+The models are optimized derivatives, versioned at the owner's request. Their publication and license status are pending, and the repository's MIT code license does not by itself cover them. Most sound is synthesized with Web Audio; the countdown and engine use the samples credited in [launch assets](assets/launch/CREDITS.md). The launch display font is Rubik Glitch (SIL OFL 1.1); the unmodified font and license are bundled into the offline HTML.
 
 ## Known gaps
 

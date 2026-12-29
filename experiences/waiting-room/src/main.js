@@ -11,6 +11,7 @@ import {buildOrbitReading} from "./orbit-reading.js";
 import {buildRecDeck} from "./rec-deck.js";
 import {buildTransformation, CHANGE, SWAP} from "./transformation.js";
 import {TEXT} from "./strings.js";
+import {sampleWakeMemories,sampleMemoryFlight,MEMORY_CUTAWAY} from "./memory-bird.mjs";
 import {createSaturnScene} from "./sophia-saturn-scene.ts";
 import s0 from "../assets/launch/0.mp3";
 import s1 from "../assets/launch/1.mp3";
@@ -566,13 +567,33 @@ function foldSheet(x){ // x = seconds since the dissolve began
 }
 // origami birds that rise from the void
 const birds=[];
-function bird(){
+function bird(memory=false){
   const tri=[[0,0,.32, -.04,0,-.1, .04,0,-.1],[0,0,.12, -.46,.16,-.04, 0,0,-.08],[0,0,.12, .46,.16,-.04, 0,0,-.08],[0,0,-.06, 0,.22,-.34, 0,-.02,-.02]];
   const g=new T.Group();
-  tri.forEach((a,i)=>{const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(a,3));const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:[0xffc357,0xe8a23c,0xffd785,0xc9862f][i],side:T.DoubleSide}));g.add(m);});
+  // The surviving memory has a shorter right fold and a darker crease: one recognizable physical bird.
+  if(memory) tri[2][3]=0.40;
+  const colors=memory?[0xd6ac58,0xba8a3b,0xe8c987,0x93682d]:[0xffc357,0xe8a23c,0xffd785,0xc9862f];
+  tri.forEach((a,i)=>{const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(a,3));const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:colors[i],side:T.DoubleSide,transparent:true}));g.add(m);});
   voidScene.add(g);return g;
 }
-for(let i=0;i<11;i++) birds.push({g:bird(),x:(rnd()-.5)*2.6,y:-1.1-rnd()*.9,z:-.4-rnd()*1.8,sp:.3+rnd()*.22,ph:rnd()*7,s:.55+rnd()*.45});
+for(let i=0;i<11;i++) birds.push({g:bird(i===0),x:(rnd()-.5)*2.6,y:-1.1-rnd()*.9,z:-.4-rnd()*1.8,sp:.3+rnd()*.22,ph:rnd()*7,s:.55+rnd()*.45});
+const memoryBird=birds[0].g;
+function birdOpacity(g,opacity){
+  g.visible=opacity>0;
+  g.children.forEach(m=>{m.material.opacity=opacity;m.material.depthWrite=opacity>=0.999;});
+}
+function returnBirdsToVoid(){
+  birds.forEach(b=>{if(b.g.parent!==voidScene)voidScene.add(b.g);birdOpacity(b.g,1);});
+}
+function carryMemory(x,y,z,h,t){
+  if(memoryBird.parent!==voidScene)voidScene.add(memoryBird);
+  birds.slice(1).forEach(b=>birdOpacity(b.g,0));
+  birdOpacity(memoryBird,1);
+  const forward=V(-Math.sin(h),0,-Math.cos(h)),right=V(Math.cos(h),0,-Math.sin(h));
+  memoryBird.position.set(x,y+0.64+(reduced?0:Math.sin(t*1.4)*0.035),z).addScaledVector(forward,0.58).addScaledVector(right,0.43);
+  memoryBird.rotation.set(0,h+pi,0);memoryBird.scale.setScalar(0.36);
+  memoryBird.children[1].rotation.z=0.12;memoryBird.children[2].rotation.z=-0.08;
+}
 
 // ---------- Sophia (clean mascot v1.6.1) ----------
 const K=1.5, EYE=1.0;
@@ -789,6 +810,7 @@ function dissolve(t,outside){
   fox.visible=!outside&&fox.visible;
   r.setRenderTarget(rt); r.render(scene,cam); r.setRenderTarget(null);
   foldSheet(t-DS);
+  returnBirdsToVoid();
   birds.forEach((b)=>{const u=Math.max(0,t-D-1);b.g.position.set(b.x+Math.sin(u*.8+b.ph)*.15,b.y+u*b.sp,b.z);b.g.rotation.set(-.35,Math.sin(u*.5+b.ph)*.5+b.ph,0);b.g.scale.setScalar(b.s);
     b.g.children[1].rotation.z=Math.sin(u*6+b.ph)*.5;b.g.children[2].rotation.z=-Math.sin(u*6+b.ph)*.5;});
   rocket.visible=level.visible=lpad.group.visible=false; r.render(voidScene,flatCam);
@@ -816,17 +838,20 @@ function renderWake(u){
   const k=clamp(0.95/cam.aspect,1,1.6), c=span(u,0,15); cam.fov=360/pi*Math.atan(Math.tan(42*pi/360)*k);
   cam.position.set(0.9-0.8*c,0.85+0.25*c,2.15+0.35*c); cam.lookAt(0,0.52,0);
   level.visible=false; lpad.group.visible=false; rocket.visible=false;
-  circle(u,span(u,13,15.6));
+  circle(u);
   cam.updateProjectionMatrix(); r.render(voidScene,cam); clearMem();
   $("#black").style.opacity=1-span(u,0.1,1.8);
   let cap="", a=0;
   for(const [x0,x1,key_] of [[8.6,11.4,"where"],[14.4,17.6,"bird"]]){ const v=line(u,x0,x1+0.3); if(v){cap=L[key_];a=v;} }
   overlay(cap,0,0,false,a);
 }
-function circle(u,land,at=V()){ // the golden birds keep circling; the first one comes down beside her
-  birds.forEach((b,i)=>{ const a=u*(0.22+i*0.012)+i*0.57; const p=V(Math.cos(a)*(1.3+i%3*0.4),0.5+(i%4)*0.28+Math.sin(u+i)*0.06,Math.sin(a)*0.9-0.9); let s=0.34, rot=-a, flap=Math.sin(u*6+i)*0.5;
+function circle(u){ // the other memories recede; one lands at Sophia's side.
+  const {land,others}=sampleWakeMemories(u);
+  returnBirdsToVoid();
+  birds.forEach((b,i)=>{ const a=u*(0.22+i*0.012)+i*0.57; const p=V(Math.cos(a)*(1.3+i%3*0.4),0.5+(i%4)*0.28+Math.sin(u+i)*0.06,Math.sin(a)*0.9-0.9); let s=0.34, rot=-a, flap=reduced?0:Math.sin(u*6+i)*0.5;
     if(i===0){ p.lerp(V(0.45,0.09,0.4),land); s=0.34+0.1*land; rot=T.MathUtils.lerp(-a,-2.3,land); flap*=1-land*0.9; }
-    b.g.position.copy(p).add(at); b.g.rotation.set(0,rot,0); b.g.scale.setScalar(s); b.g.children[1].rotation.z=flap; b.g.children[2].rotation.z=-flap; });
+    else { p.y+=(1-others)*0.8; birdOpacity(b.g,others); }
+    b.g.position.copy(p); b.g.rotation.set(0,rot,0); b.g.scale.setScalar(s); b.g.children[1].rotation.z=flap; b.g.children[2].rotation.z=-flap; });
 }
 
 // ---------- the hop level: folded blocks that change colour, and things that need not make sense ----------
@@ -925,7 +950,7 @@ function renderHop(){
     const w=1-span(Math.hypot(P.x-PAD.x,P.z-PAD.z),PADR*0.7,PADR+1.6), back=2.25+1.9*w; // step back to take the whole rocket in
     cam.position.set(P.x-fx*back,base+clamp(1.95+1.1*w-(P.pitch+0.12)*1.6,0.45,4.4),P.z-fz*back); cam.lookAt(P.x+fx*0.8,base+0.35+1.2*w,P.z+fz*0.8); }
   else { firstPerson(P.x,P.z,P.h,P.pitch,P.y,0,0); if(scratching>0){ const g=paws[1]; g.position.lerp(V(0.2,0.14+Math.sin(P.t*24)*0.012,-0.42),scratching); g.rotation.set(0.2,0,0.5); } }
-  circle(P.t*0.6+20,0,V(P.x*0.5,P.y+0.2,P.z-0.6));
+  carryMemory(P.x,P.y,P.z,P.first?P.h:P.face,P.t);
   cam.updateProjectionMatrix(); r.render(voidScene,cam); clearMem();
   const nearPad=P.on&&P.on.pad; overlay(nearPad?L.turn:L.blocks,0,0,false,nearPad?1:1-span(P.t,9,10)); $("#hint").hidden=false; $("#hint").textContent=L.hopHint;
 }
@@ -963,6 +988,7 @@ function renderLaunch(u){
   showTries(false); $("main").classList.add("launch"); stage(true); useRig("suit"); paws.forEach((g)=>g.visible=false); body.visible=false; fox.visible=false; ring.visible=false;
   space.add(rocket,lpad.group); hatch.visible=u<2; rocket.visible=true; lpad.group.visible=u<FLY;
   const k=clamp(0.95/cam.aspect,1,1.7), lens=(f)=>360/pi*Math.atan(Math.tan(f*pi/360)*k);
+  const memory=sampleMemoryFlight(u);
   spaceCam.aspect=cam.aspect; let lift=0;
   earth.visible=u>=FLY&&u<SAT+3; nightStars.visible=u<SAT;
   rocket.scale.setScalar(1); rocket.rotation.set(0,0,0); lpad.group.position.y=lpadY;
@@ -983,12 +1009,12 @@ function renderLaunch(u){
     rocket.scale.setScalar(0.3-0.12*v); rocket.position.set(-2.4+2.7*v,-1.7+0.9*v,0); rocket.rotation.z=-1.05; }
   spaceCam.updateProjectionMatrix();
   saturn.update(u<SAT?0:13.5+(u-SAT)*1.15,spaceCam,spaceCam.position,V(0,0,0),0.1,reduced);
-  r.render(space,spaceCam); clearMem();
+  if(memory.interior) cabinView(u,true,memory); else r.render(space,spaceCam); clearMem();
   const n=$("#count"), sec=Math.floor(u-3.4); n.hidden=!(sec>=0&&sec<6); if(!n.hidden) n.textContent=5-sec;
-  $("#black").style.opacity=Math.max(1-span(u,0,1.4),span(u,FLY-0.7,FLY)*(1-span(u,FLY,FLY+1)),span(u,SAT-0.7,SAT)*(1-span(u,SAT,SAT+1)));
+  $("#black").style.opacity=Math.max(1-span(u,0,1.4),span(u,FLY-0.7,FLY)*(1-span(u,FLY,FLY+1)),memory.blackout);
   $("#nextbtn").hidden=true; $("#hint").hidden=true;
   let cap="", a=0;
-  for(const [x0,x1,key_] of [[0.8,3.2,"window"],[31,35,"journey"],[36.5,99,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
+  for(const [x0,x1,key_] of [[0.8,3.2,"window"],[MEMORY_CUTAWAY+0.35,MEMORY_CUTAWAY+1.25,"destination"],[31,35,"journey"],[36.5,99,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
   overlay(cap,0,0,false,a);
 }
 
@@ -1022,7 +1048,7 @@ function readScene(t){
 }
 const along=(t,keys)=>{ let i=1; while(i<keys.length-1&&t>keys[i][0]) i++; const [a,p]=keys[i-1],[b,q]=keys[i], k=span(t,a,b); return p.map((v,n)=>v+(q[n]-v)*k); };
 function driftScene(t){
-  stage(2); useRig("flight"); magic.update(-1,0,0); bust.visible=false;
+  stage(2); useRig("flight"); magic.update(-1,0,0); bust.visible=false; memoryBird.visible=false;
   const at=along(t,[[0,[-0.8,0.32,-0.9]],[1.3,[-0.72,0.38,-0.9]],[1.8,[-0.98,0.3,-1.05]],[3.3,[0.18,0.62,-0.95]],[5.4,[0.42,0.42,-0.8]],[7.5,[0.02,0.3,-0.75]]]);
   const paw=along(t,[[0,[0]],[1,[1]],[1.5,[0]],[2.4,[0]],[3.1,[1]],[3.9,[0]]])[0];
   const roll=reduced?-0.25:-along(t,[[0,[0]],[1.8,[0.12]],[3.3,[0.5]],[5.6,[pi*2-0.5]],[7.5,[pi*2+0.18]]])[0];
@@ -1063,21 +1089,36 @@ const cabin=new T.Scene(); cabin.background=new T.Color(0x151a33);
 cabin.add(new T.HemisphereLight(0xeaf0ff,0x2b3350,1.75)); { const d=new T.DirectionalLight(0xfff0d8,1.25); d.position.set(1,3,2); cabin.add(d); }
 const emblem=new T.Sprite(new T.SpriteMaterial({map:card(256,256,(c)=>{ c.fillStyle="#cfd6e2"; c.beginPath(); c.arc(128,128,124,0,7); c.fill(); c.fillStyle="#18213f"; c.beginPath(); c.arc(128,128,100,0,7); c.fill(); c.fillStyle="#8fe0e8"; c.beginPath(); c.moveTo(128,50); c.lineTo(196,190); c.lineTo(128,154); c.lineTo(60,190); c.closePath(); c.fill(); }),transparent:true})); emblem.scale.setScalar(0.5); const bust=new T.Group(); cabin.add(bust); bust.position.set(0,0,-1.15);
 const view_=card(512,512,()=>{}); 
-function paintWindow(t,flying){ const c=view_.image.getContext("2d"); c.fillStyle="#0b0d26"; c.fillRect(0,0,512,512); let n=17; for(let i=0;i<90;i++){ n=(n*16807)%2147483647; const x=n%512; n=(n*16807)%2147483647; const y=(n%512+(flying?t*(60+i%5*30):0))%512; c.fillStyle="#ffe9b0"; c.fillRect(x,y,2+(i%3),flying?10+(i%4)*5:2+(i%3)); }
-  if(flying){ const x=300, y=200+Math.sin(t)*6; c.fillStyle="#d9b77a"; c.beginPath(); c.arc(x,y,78,0,7); c.fill(); c.fillStyle="#b9935a"; for(const dy of [-34,-6,30]) c.fillRect(x-70,y+dy,140,9); c.strokeStyle="#efe0b8"; c.lineWidth=14; c.beginPath(); c.ellipse(x,y,150,40,-0.35,0,pi*2); c.stroke(); c.fillStyle="#d9b77a"; c.beginPath(); c.arc(x,y,78,pi+0.1-0.35,2*pi-0.1-0.35); c.fill(); }
+function paintWindow(t,flying,planet=0){ const c=view_.image.getContext("2d"); c.fillStyle="#0b0d26"; c.fillRect(0,0,512,512); let n=17; for(let i=0;i<90;i++){ n=(n*16807)%2147483647; const x=n%512; n=(n*16807)%2147483647; const y=(n%512+(flying?t*(60+i%5*30):0))%512; c.fillStyle="#ffe9b0"; c.fillRect(x,y,2+(i%3),flying?10+(i%4)*5:2+(i%3)); }
+  if(flying&&planet>0){ c.save(); c.globalAlpha=planet; const x=300, y=200+Math.sin(t)*6; c.fillStyle="#d9b77a"; c.beginPath(); c.arc(x,y,78,0,7); c.fill(); c.fillStyle="#b9935a"; for(const dy of [-34,-6,30]) c.fillRect(x-70,y+dy,140,9); c.strokeStyle="#efe0b8"; c.lineWidth=14; c.beginPath(); c.ellipse(x,y,150,40,-0.35,0,pi*2); c.stroke(); c.fillStyle="#d9b77a"; c.beginPath(); c.arc(x,y,78,pi+0.1-0.35,2*pi-0.1-0.35); c.fill(); c.restore(); }
   view_.needsUpdate=true; }
 const deck=buildRecDeck(T,{solid,flat,card,porthole:view_}); cabin.add(deck.group);
 const magic=buildTransformation(T,{card}); cabin.add(magic.group);
 { const base=new T.Mesh(new T.CylinderGeometry(0.42,0.5,0.12,24),solid(0x8a97b0)); base.position.y=0.06; bust.add(base,emblem); }
 let caught=false;
 let suitT=-1, suited=false;
-function cabinView(u,flying){
-  stage(2); bust.visible=true; blush(0); paws.forEach((g)=>g.visible=false); body.visible=false; ring.visible=false; fox.visible=ready; paintWindow(u,flying);
+function positionCabinMemory(t,turn=0){
+  if(memoryBird.parent!==cabin)cabin.add(memoryBird);
+  birdOpacity(memoryBird,1);
+  memoryBird.position.set(0.53,1.29+(reduced?0:Math.sin(t*0.8)*0.018),-1.56);
+  // The beak's local +Z points directly at the brass porthole.
+  const target=V(Math.sin(pi-0.36)*2.15,1.52,Math.cos(pi-0.36)*2.15);
+  const direction=target.sub(memoryBird.position);
+  const yaw=Math.atan2(direction.x,direction.z);
+  memoryBird.rotation.set(0,T.MathUtils.lerp(-0.35,yaw,turn),0);
+  memoryBird.rotateX(-Math.atan2(direction.y,Math.hypot(direction.x,direction.z))*turn);
+  memoryBird.scale.setScalar(0.43);
+  memoryBird.children[1].rotation.z=0.14;memoryBird.children[2].rotation.z=-0.09;
+}
+function cabinView(u,flying,memory=null){
+  stage(2); bust.visible=true; blush(0); paws.forEach((g)=>g.visible=false); body.visible=false; ring.visible=false; fox.visible=ready; paintWindow(u,flying,memory?.planet??0);
+  positionCabinMemory(u,memory?.turn??0);
   const k=clamp(0.95/cam.aspect,1,1.7); let fov=58;
   emblem.position.y=0.75+Math.sin(u*2)*0.05;
-  if(flying){ useRig("suit"); bust.visible=true; emblem.visible=false; magic.update(-1,0,0); deck.setReady(true);
-    pose({x:0.35,z:-0.55,h:pi-0.35,time:u,mood:{Smile:span(u,14,14.8),Curious:1-span(u,14,15)}}); blinkTail(0,0);
-    cam.position.set(0.3,1.25,1.5); cam.lookAt(0.05,1,-1.6); deck.update(u,{away:span(u,13,22)}); }
+  if(flying){ useRig("suit"); bust.visible=false; emblem.visible=false; magic.update(-1,0,0); deck.setReady(true);
+    pose({x:-0.42,z:-0.35,h:pi-0.35,time:u,mood:{Thoughtful:0.6}}); blinkTail(0,0);
+    // A quiet insert, framed around the bird and the porthole, before the exterior Saturn reveal.
+    fov=42; cam.position.set(0.12,1.44,0.79); cam.lookAt(0.64,1.4,-1.79); deck.update(u,{away:span(u,13,22)}); }
   else{
     const changing=suitT>=0&&suitT<CHANGE, swapped=suited&&suitT>=SWAP; useRig(swapped?"flight":"mascot"); emblem.visible=!suited;
     const calm=reduced, rise=changing?span(suitT,0,1.1)*(1-span(suitT,3.1,3.9)):0;
