@@ -769,16 +769,21 @@ function output(){
   cam.updateProjectionMatrix(); walls[0].visible=cam.position.z<3; walls[1].visible=cam.position.z>-3;
   r.render(scene,cam);
 }
-// A new caption arrives in two halves, one from each side of the screen.
+// A new caption flies in letter by letter from the right and lands in the centre.
+// Screen readers get the whole line; the loose letters are decoration.
 function writeCaption(el,text){
   if(el.dataset.line===text) return; el.dataset.line=text;
-  const words=text.split(" ").filter(Boolean), half=Math.ceil(words.length/2);
-  el.replaceChildren(...words.flatMap((word,i)=>{ const s=document.createElement("span"); s.textContent=word;
-    s.className=i<half?"from-left":"from-right"; s.style.animationDelay=(i<half?i:words.length-1-i)*60+"ms"; return i?[" ",s]:[s]; }));
+  const span=(cls,content="")=>{ const s=document.createElement("span"); s.className=cls; s.textContent=content; return s; };
+  const art=span("art"); art.setAttribute("aria-hidden","true");
+  const step=Math.min(28,650/Math.max(1,text.length)); let n=0;
+  for(const word of text.split(" ").filter(Boolean)){
+    const w=span("word"); for(const letter of word){ const l=span("letter",letter); l.style.animationDelay=Math.round(n++*step)+"ms"; w.append(l); }
+    art.append(w," "); }
+  el.replaceChildren(...(text?[span("sr",text),art]:[]));
 }
 function overlay(cap,veil=0,next=0,pale=false,alpha=1){
   $("#cap").style.opacity=alpha;
-  writeCaption($("#cap"),cap); $("#veil").style.opacity=veil; $("#next").style.opacity=next;
+  writeCaption($("#cap"),cap); $("#cap").classList.toggle("pale",pale); $("#veil").style.opacity=veil; $("#next").style.opacity=next;
   $("#cap").style.color=pale?"#1d2a3a":""; $("#cap").style.textShadow=pale?"none":"";
 }
 const clearMem=()=>mc.clearRect(0,0,mem.width,mem.height);
