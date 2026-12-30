@@ -710,8 +710,23 @@ function pose({x,z,h,phase=0,gait=0,hold=0,look=0,sit=0,time=0,mood={},wave=0,sl
   fox.updateMatrixWorld(true); r.shadowMap.needsUpdate=true;
 }
 const REST={sit:0,lie:0}, y0=0; // how far to move her so the resting body touches the ground
+// A few thousand body vertices stand in for the whole mesh: skinning all of them on
+// every frame froze phones while she got up. The tail is left out, or it would hold
+// her body in the air.
+const soles=new Map();
+function soleSamples(mesh){
+  if(soles.has(mesh)) return soles.get(mesh);
+  const {position,skinIndex,skinWeight}=mesh.geometry.attributes, bones=mesh.skeleton.bones, list=[];
+  for(let i=0;i<position.count;i++){
+    let k=0; for(let n=1;n<4;n++) if(skinWeight.getComponent(i,n)>skinWeight.getComponent(i,k)) k=n;
+    if(!/Tail/i.test(bones[skinIndex.getComponent(i,k)].name)) list.push(i);
+  }
+  const stride=Math.max(1,Math.floor(list.length/1500)), sample=list.filter((_,n)=>n%stride===0);
+  soles.set(mesh,sample); return sample;
+}
 function lowest(){ const v=new T.Vector3(), ys=[]; fox.updateMatrixWorld(true);
-  fox.traverse((o)=>{ if(!o.isSkinnedMesh) return; o.skeleton.update(); const n=o.geometry.attributes.position.count; for(let i=0;i<n;i+=3){ o.getVertexPosition(i,v); v.applyMatrix4(o.matrixWorld); ys.push(v.y); } });
+  fox.traverse((o)=>{ if(!o.isSkinnedMesh) return; for(let m=o;m&&m!==fox;m=m.parent) if(!m.visible) return;
+    o.skeleton.update(); for(const i of soleSamples(o)){ o.getVertexPosition(i,v); v.applyMatrix4(o.matrixWorld); ys.push(v.y); } });
   ys.sort((a,b)=>a-b); return ys[Math.floor(ys.length*0.008)]||0; }
 function calibrate(){ const vis=fox.visible; fox.visible=true;
   REST.sit=0; pose({x:0,z:0,h:pi,ground:1}); REST.sit=-lowest(); 
@@ -754,9 +769,21 @@ function output(){
   cam.updateProjectionMatrix(); walls[0].visible=cam.position.z<3; walls[1].visible=cam.position.z>-3;
   r.render(scene,cam);
 }
+// A new caption flies in letter by letter from the right and lands in the centre.
+// Screen readers get the whole line; the loose letters are decoration.
+function writeCaption(el,text){
+  if(el.dataset.line===text) return; el.dataset.line=text;
+  const span=(cls,content="")=>{ const s=document.createElement("span"); s.className=cls; s.textContent=content; return s; };
+  const art=span("art"); art.setAttribute("aria-hidden","true");
+  const step=Math.min(28,650/Math.max(1,text.length)); let n=0;
+  for(const word of text.split(" ").filter(Boolean)){
+    const w=span("word"); for(const letter of word){ const l=span("letter",letter); l.style.animationDelay=Math.round(n++*step)+"ms"; w.append(l); }
+    art.append(w," "); }
+  el.replaceChildren(...(text?[span("sr",text),art]:[]));
+}
 function overlay(cap,veil=0,next=0,pale=false,alpha=1){
   $("#cap").style.opacity=alpha;
-  $("#cap").textContent=cap; $("#veil").style.opacity=veil; $("#next").style.opacity=next;
+  writeCaption($("#cap"),cap); $("#cap").classList.toggle("pale",pale); $("#veil").style.opacity=veil; $("#next").style.opacity=next;
   $("#cap").style.color=pale?"#1d2a3a":""; $("#cap").style.textShadow=pale?"none":"";
 }
 const clearMem=()=>mc.clearRect(0,0,mem.width,mem.height);
@@ -799,7 +826,7 @@ function renderCine(t){
   const hold=span(t,3.8,4.8)*(1-span(t,14.9,15.9)), slump=span(t,15.3,16), lie=span(t,16.5,18.3), brace=span(t,14.8,15.5)*(1-span(t,16.7,17.5)), sway=Math.sin((t-14.6)*4.2)*span(t,14.6,15.2)*(1-span(t,15.6,16.4));
   const shake=reduced?0:span(t,7.6,8.6)*(1-span(t,13.8,14.6));
   labMode(span(t,3.9,6.2),t);
-  support.position.set(0.3,0,-0.2);
+  support.position.set(0.3,0,-0.2); support.scale.y=1;
   pose({x:x+sway*0.035,z,h:h+sway*0.12,hold:hold*(1-lie),slump:slump*(1-lie),lie,brace,grip:V(0.27,BLOCK,-0.19),gait:(1-settle)*0.8,phase:t*9,time:t,mood:{Thoughtful:span(t,0.8,1.8)*(1-span(t,3.4,4)),Sad:0.8*span(t,3.8,4.8)*(1-span(t,14.6,15.2)),Surprised:span(t,14.6,14.9)*(1-span(t,15,15.3)),Blink_Both:Math.max(span(t,4.4,5)*(1-span(t,6.6,7.2)),span(t,14.9,15.1)*(1-span(t,15.2,15.4)),span(t,15.5,16))}});
   foldPeople(span(t,14.8,16.8));
   if(t<3.8) { const u=span(t,0,3.8); shot(0.5-0.3*u,1.22-0.1*u,-1.9+0.25*u, 0,0.82,0, 48); }
@@ -844,8 +871,10 @@ function stage(v){ if(v===inVoid) return; inVoid=v; const to=v===3?reading.scene
 function renderWake(u){
   stage(true); paws.forEach((g)=>g.visible=false); body.visible=false; fox.visible=ready; rocket.visible=false;
   const lie=1-span(u,5.6,7.6), ground=span(u,5.6,7.6)*(1-span(u,10.8,11.8)), kneel=span(u,10.8,11.8)*(1-span(u,12.5,13.7)),
-    brace=span(u,10.2,10.9)*(1-span(u,13.4,14.1)), contact=span(u,7.6,8)*(1-span(u,13.7,14.3)), eyes=1-span(u,2.4,3.3)+span(u,3.8,4)*(1-span(u,4.2,4.5));
+    brace=span(u,10.2,10.9)*(1-span(u,13.4,14.1)), contact=span(u,5.4,5.9)*(1-span(u,13.7,14.3)), eyes=1-span(u,2.4,3.3)+span(u,3.8,4)*(1-span(u,4.2,4.5));
   support.position.set(-0.3,0,0.2);
+  // the block folds up only when she reaches for it, so it never cuts through her
+  const fold=span(u,9.6,10.4); support.visible=fold>0; support.scale.y=Math.max(fold,0.001);
   const look=span(u,13.4,14.1)-span(u,14.3,15.1)*1.8+span(u,15.3,16)*0.8, sleepy=1-span(u,7.8,8.6);
   pose({x:0,z:0,h:pi,lie,ground,kneel,brace,contact,grip:V(-0.27,BLOCK,0.19),look:look*(1-brace)+ground*Math.sin(u*1.7)*0.4*(1-sleepy),time:u,mood:{Blink_Both:clamp(Math.max(eyes,0*sleepy)),Surprised:0.7*span(u,8.4,9)*(1-span(u,10.4,11)),Curious:span(u,13,13.6),Smile:span(u,15.8,16.4)}});
   blinkTail(0,0);
