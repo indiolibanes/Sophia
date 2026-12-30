@@ -1,32 +1,90 @@
-// Scene 1 of the film study, "Orbit Reading": a chair, a blue-green hardcover
-// and the Earth beyond the window.
-export function buildOrbitReading(T, {solid, flat, card}) {
+// Scene 1 of the film study, "Orbit Reading": strapped into the pilot seat with a
+// blue-green hardcover, the journey passing outside a very wide window.
+import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+
+export function buildOrbitReading(T, {solid, flat, card, earth}) {
   const scene = new T.Scene();
-  scene.background = new T.Color(0x070910);
-  scene.add(new T.HemisphereLight(0x9fb8e8, 0x1a1420, 1.3));
-  const key = new T.DirectionalLight(0xbfdcff, 1.6); key.position.set(3, 2, -1); scene.add(key);
-  const warm = new T.DirectionalLight(0xffd9a8, 0.9); warm.position.set(-2, 1.5, 2); scene.add(warm);
-  const box = (w, h, d, color, x, y, z, parent = scene) => {
-    const m = new T.Mesh(new T.BoxGeometry(w, h, d), solid(color));
-    m.position.set(x, y, z); parent.add(m); return m;
+  scene.background = new T.Color(0x02030a);
+  scene.add(new T.HemisphereLight(0x9fb8e8, 0x1a1420, 1.2));
+  const key = new T.DirectionalLight(0xbfdcff, 1.7); key.position.set(3, 2, -1); scene.add(key);
+  const warm = new T.DirectionalLight(0xffd9a8, 1.1); warm.position.set(-1.5, 1.8, 2.5); scene.add(warm);
+  const add = (mesh, x, y, z, parent = scene) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
+  const box = (w, h, d, color, x, y, z, parent = scene) => add(new T.Mesh(new T.BoxGeometry(w, h, d), solid(color)), x, y, z, parent);
+  const soft = (w, h, d, color, x, y, z, parent = scene, r = 0.05) => add(new T.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), solid(color)), x, y, z, parent);
+
+  // outside: stars and the same planet the launch leaves behind
+  const spots = [];
+  for (let i = 0, n = 97; i < 700; i++) {
+    const next = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+    spots.push((next() - 0.5) * 60, (next() - 0.3) * 30, -20 - next() * 6);
+  }
+  const stars = new T.BufferGeometry(); stars.setAttribute('position', new T.Float32BufferAttribute(spots, 3));
+  scene.add(new T.Points(stars, new T.PointsMaterial({color: 0xdfe6ff, size: 1.6, sizeAttenuation: false})));
+  const planet = earth.clone(); planet.scale.setScalar(13); planet.position.set(2.2, -11.35, -9); planet.rotation.set(0.5, 0, 0.12); scene.add(planet);
+  const comet = add(new T.Mesh(new T.SphereGeometry(0.035, 8, 8), flat(0xfff4c8)), 0, 0, -6);
+  const trail = add(new T.Mesh(new T.PlaneGeometry(0.9, 0.012), flat(0xffe6a0, {transparent: true, opacity: 0.5})), 0.45, -0.02, 0, comet);
+  trail.rotation.z = -0.07;
+
+  // the wall around the giant window, with chamfered corners
+  const octagon = (x0, x1, y0, y1, c, path = new T.Path()) => {
+    path.moveTo(x0 + c, y0); path.lineTo(x1 - c, y0); path.lineTo(x1, y0 + c); path.lineTo(x1, y1 - c);
+    path.lineTo(x1 - c, y1); path.lineTo(x0 + c, y1); path.lineTo(x0, y1 - c); path.lineTo(x0, y0 + c); path.closePath();
+    return path;
   };
+  const WIN = [-1.15, 2.75, 0.5, 2.2, 0.34];
+  const hull = (outer, hole, depth, color, z) => {
+    const shape = outer; shape.holes.push(hole);
+    add(new T.Mesh(new T.ExtrudeGeometry(shape, {depth, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2}), solid(color)), 0, 0, z);
+  };
+  hull(octagon(-9, 11, -12, 9, 0.1, new T.Shape()), octagon(...WIN), 0.12, 0x161c2e, -1.55);
+  hull(octagon(WIN[0] - 0.14, WIN[1] + 0.14, WIN[2] - 0.14, WIN[3] + 0.14, WIN[4] + 0.08, new T.Shape()), octagon(...WIN), 0.14, 0x39435c, -1.45);
+  box(0.07, 1.72, 0.08, 0x2a3144, 1.95, 1.35, -1.38);
 
-  // window and Earth
-  const earth = card(1024, 576, () => {});
-  const view = new T.Mesh(new T.PlaneGeometry(4.6, 2.6), flat(0xffffff, {map: earth}));
-  view.position.set(0.9, 0.95, -1.9); view.rotation.y = -0.22; scene.add(view);
-  const frame = new T.Group(); frame.position.copy(view.position); frame.rotation.copy(view.rotation); scene.add(frame);
-  box(4.8, 0.14, 0.2, 0x2a3144, 0, -1.02, 0.05, frame);
-  box(4.8, 0.14, 0.2, 0x2a3144, 0, 1.3, 0.05, frame);
-  box(0.11, 2.4, 0.16, 0x2a3144, -0.62, 0.1, 0.06, frame);
-  box(2.2, 2.6, 0.12, 0x151a28, -2.55, 0, 0.1, frame);
+  // console under the window, with a few calm lights
+  soft(3.6, 0.2, 0.5, 0x1f263a, 1.0, 0.34, -1.12);
+  for (let i = 0; i < 22; i++) box(0.05, 0.025, 0.03, [0x7fd6ff, 0xffc46b, 0x52627f, 0x52627f][i % 4], -0.4 + i * 0.13, 0.455, -0.95 - (i % 3) * 0.07).material = flat([0x7fd6ff, 0xffc46b, 0x52627f, 0x52627f][i % 4]);
+  const screen = card(256, 128, (c, w, h) => {
+    c.fillStyle = '#071423'; c.fillRect(0, 0, w, h); c.strokeStyle = '#59c8e8'; c.lineWidth = 3;
+    c.beginPath(); c.arc(w * 0.28, h * 0.6, 38, 0, 7); c.stroke();
+    c.beginPath(); c.ellipse(w * 0.28, h * 0.6, 62, 20, -0.4, 0, 7); c.stroke();
+    for (let i = 0; i < 5; i++) { c.fillStyle = i % 2 ? '#ffc46b' : '#59c8e8'; c.fillRect(w * 0.58, 22 + i * 19, 40 + (i * 37) % 60, 6); }
+  });
+  for (const x of [1.15, 1.85]) add(new T.Mesh(new T.PlaneGeometry(0.55, 0.27), flat(0xffffff, {map: screen})), x, 0.24, -0.86);
 
-  // chair
+  // pilot seat: tall padded back, headrest, arm rests and pedestal
   const chair = new T.Group(); scene.add(chair);
-  box(0.62, 0.12, 0.5, 0x6d6a50, 0, -0.06, -0.06, chair);
-  box(0.54, 0.86, 0.14, 0x77745a, 0, 0.36, -0.34, chair);
-  box(0.3, 0.16, 0.12, 0x5a5842, 0, 0.84, -0.34, chair);
-  box(0.12, 0.32, 0.12, 0x33384a, 0, -0.28, -0.06, chair);
+  soft(0.66, 0.12, 0.52, 0x4a5268, 0, -0.07, -0.05, chair);
+  soft(0.64, 0.98, 0.16, 0x3a4154, 0, 0.42, -0.36, chair, 0.07);
+  soft(0.44, 0.72, 0.07, 0x59627a, 0, 0.4, -0.27, chair, 0.03);
+  soft(0.42, 0.24, 0.18, 0x4a5268, 0, 1.0, -0.37, chair, 0.08);
+  for (const s of [-1, 1]) {
+    soft(0.11, 0.1, 0.5, 0x2c3346, s * 0.42, 0.13, -0.08, chair, 0.04);
+    soft(0.09, 0.66, 0.2, 0x2c3346, s * 0.37, 0.42, -0.31, chair, 0.04);
+  }
+  box(0.16, 0.4, 0.16, 0x252b3c, 0, -0.34, -0.05, chair);
+
+  // seat belt: two shoulder straps and a lap belt meeting in a gold buckle. It belongs
+  // to the chair; on her skin it tore wherever the legs and hips bent.
+  const webbing = new T.MeshStandardMaterial({color: 0xe0a43a, emissive: 0x4a3006, roughness: 0.7, side: T.DoubleSide});
+  const gold = new T.MeshStandardMaterial({color: 0xf0c566, emissive: 0x5a3f0c, metalness: 0.55, roughness: 0.3});
+  const ribbon = (points, width) => {
+    const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
+    const verts = [], index = [], steps = 32;
+    for (let i = 0; i <= steps; i++) {
+      const p = curve.getPoint(i / steps), along = curve.getTangent(i / steps);
+      // flat against her: across is perpendicular to the strap and to straight ahead
+      const across = along.clone().cross(new T.Vector3(0, 0, 1)).normalize().multiplyScalar(width / 2);
+      verts.push(p.x - across.x, p.y - across.y, p.z - across.z, p.x + across.x, p.y + across.y, p.z + across.z);
+      if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
+    geometry.setIndex(index); geometry.computeVertexNormals();
+    chair.add(new T.Mesh(geometry, webbing));
+  };
+  for (const s of [-1, 1]) ribbon([[s * 0.15, 0.86, -0.27], [s * 0.095, 0.5, 0.04], [s * 0.06, 0.38, 0.205], [s * 0.035, 0.21, 0.235]], 0.04);
+  ribbon([[-0.36, 0.0, -0.16], [-0.2, 0.15, 0.13], [0, 0.18, 0.235], [0.2, 0.15, 0.13], [0.36, 0.0, -0.16]], 0.055);
+  add(new T.Mesh(new RoundedBoxGeometry(0.085, 0.075, 0.025, 2, 0.01), gold), 0, 0.185, 0.245, chair);
 
   // the book: two covers hinged at the spine, pages, and one that lifts
   const book = new T.Group(); scene.add(book);
@@ -40,34 +98,12 @@ export function buildOrbitReading(T, {solid, flat, card}) {
   const page = new T.Group(); page.position.y = 0.05; book.add(page);
   box(0.18, 0.004, 0.245, 0xfaf3df, 0.092, 0, 0, page);
 
+  // the planet turns below, and something passes in orbit and catches her eye
   const paint = (t) => {
-    const c = earth.image.getContext('2d');
-    c.fillStyle = '#03040a'; c.fillRect(0, 0, 1024, 576);
-    for (let i = 0, n = 97; i < 110; i++) {
-      n = (n * 16807) % 2147483647; const x = n % 1024;
-      n = (n * 16807) % 2147483647; c.fillStyle = '#dfe6ff'; c.fillRect(x, n % 300, 2, 2);
-    }
-    const x = 700, y = 1180, r = 940;
-    const sea = c.createRadialGradient(x, y - r, 60, x, y - r + 200, 520);
-    sea.addColorStop(0, '#5aa6dd'); sea.addColorStop(1, '#0b2250');
-    c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = sea; c.fill(); c.clip();
-    for (let i = 0; i < 260; i++) {
-      c.globalAlpha = 0.07 + (i % 5) * 0.045; c.fillStyle = i % 11 ? '#ffffff' : '#2f6b4a';
-      const px = ((i * 211 + t * 14) % 1400) - 200, py = 250 + (i * 97) % 340;
-      c.beginPath(); c.ellipse(px, py, 20 + (i % 7) * 11, 4 + (i % 4) * 3, -0.12, 0, Math.PI * 2); c.fill();
-    }
-    c.restore(); c.globalAlpha = 1;
-    for (const [w, a] of [[26, 0.12], [12, 0.35], [4, 0.9]]) {
-      c.strokeStyle = `rgba(143,212,255,${a})`; c.lineWidth = w; c.beginPath(); c.arc(x, y, r + 3, 0, Math.PI * 2); c.stroke();
-    }
-    // something passes in orbit and catches her eye
+    planet.rotation.y = 0.6 + t * 0.012;
     const k = (t - 2.9) / 1.8;
-    if (k > 0 && k < 1) {
-      const sx = 1000 - 560 * k, sy = 150 + 40 * k;
-      c.fillStyle = '#fff4c8'; c.beginPath(); c.arc(sx, sy, 5, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = 'rgba(255,230,160,0.55)'; c.lineWidth = 3; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + 70, sy - 5); c.stroke();
-    }
-    earth.needsUpdate = true;
+    comet.visible = k > 0 && k < 1;
+    comet.position.set(6 - 6 * k, 3.1 - 0.45 * k, -6);
   };
   return {scene, chair, book, leaves, page, paint};
 }
