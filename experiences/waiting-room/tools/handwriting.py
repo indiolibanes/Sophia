@@ -78,7 +78,12 @@ soft = ndimage.binary_dilation(ink, iterations=1)
 code = (ndimage.grey_dilation(progress, 3) * 32000).astype(np.int32)
 code = np.where(ink, (progress * 32000).astype(np.int32), code)
 data = np.dstack((code >> 7, np.where(soft, coverage, 0) * 255, (red * 128) | (code & 127))).astype(np.uint8)
-Image.fromarray(data[y0:y1, x0:x1]).save(f"{out}/margins-strokes.webp", lossless=True)
+crop = data[y0:y1, x0:x1]
+big = ndimage.zoom(crop, (2, 2, 1), order=0)
+alpha = ndimage.zoom(crop[..., 1].astype(np.float32), 2, order=3)
+big[..., 1] = np.clip((alpha - 128) * 1.6 + 128, 0, 255)
+big[..., 0] = np.where(big[..., 1] > 0, ndimage.grey_dilation(big[..., 0], 3), big[..., 0])
+Image.fromarray(big).save(f"{out}/margins-strokes.webp", lossless=True)
 
 # the pen follows the ink it is laying down
 steps = 420
@@ -106,7 +111,7 @@ for x in range(edge, width):
     a, b = int(top + step * 0.214), min(height, int(bottom + step * 0.33))
     long[:, x] = 0
     long[a:b, x] = np.array(column.resize((1, b - a)))[:, 0]
-scale = 0.25
+scale = 0.4
 sprite = Image.fromarray(long).resize((int(width * scale), int(height * scale)), Image.LANCZOS)
 sprite.save(f"{out}/hand.webp", quality=80)
 json.dump({"size": [int(x1 - x0), int(y1 - y0)], "nib": [218 * scale, 631 * scale], "art": scale,
