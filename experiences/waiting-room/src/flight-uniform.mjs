@@ -1,3 +1,4 @@
+import {surfaceCaster} from './surface-caster.mjs';
 // The blue flight uniform of the film, built on the supplied suit kit: soft blue
 // cloth, navy gloves and boots, silver rings, dark harness, and the chest details
 // (zipper, name tag, mission badge, dials and shoulder patch).
@@ -27,13 +28,12 @@ export function dressFlightUniform(T, model, B, card) {
   const side = up.clone().cross(front).normalize(); // her left
   const hips = at('Hips'), neck = at('Neck');
   const size = neck.y - hips.y;
-  const ray = new T.Raycaster();
+  const trace = surfaceCaster(T, skin);
   // a point on the cloth: u across the body, v from the hips (0) to the neck (1)
   const cast = (u, v, from = front) => {
     const across = up.clone().cross(from).normalize();
     const origin = hips.clone().addScaledVector(up, v * size).addScaledVector(across, u * size).addScaledVector(from, 3);
-    ray.set(origin, from.clone().negate());
-    return ray.intersectObjects(skin, false)[0];
+    return trace(origin, from.clone().negate());
   };
   const surface = (u, v, from = front) => cast(u, v, from)?.point.addScaledVector(from, 0.008) ?? null;
   // Every detail is sewn to the cloth: its vertices lie on the body surface and copy
@@ -203,11 +203,10 @@ export function fixForeheadStar(T, model, B) {
   const front = at('LeftToeBase').sub(at('LeftFoot')).setY(0).normalize();
   const side = up.clone().cross(front).normalize();
   const radius = extent.y * 0.62;
-  const ray = new T.Raycaster();
+  const trace = surfaceCaster(T, skin);
   const lay = (x, y, lift) => {
     const target = centre.clone().addScaledVector(side, x * radius).addScaledVector(up, y * radius);
-    ray.set(target.clone().addScaledVector(front, 2), front.clone().negate());
-    const hit = ray.intersectObjects(skin, false)[0];
+    const hit = trace(target.clone().addScaledVector(front, 2), front.clone().negate());
     return (hit?.point ?? target).addScaledVector(front, lift);
   };
   // a diamond with gently hollow sides, a little taller than wide
