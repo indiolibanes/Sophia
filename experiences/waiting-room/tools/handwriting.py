@@ -59,6 +59,10 @@ path[:, 1:] = ndimage.uniform_filter1d(path[:, 1:], 3, axis=0)
 
 sprite = Image.open(hand).convert("RGBA")
 scale = 800 / sprite.width
-sprite.resize((800, round(sprite.height * scale)), Image.LANCZOS).save(f"{out}/hand.webp", quality=82)
-json.dump({"size": [int(x1 - x0), int(y1 - y0)], "nib": [218 * scale / 800, 631 * scale / round(sprite.height * scale)],
+small = np.array(sprite.resize((800, round(sprite.height * scale)), Image.LANCZOS))
+# keep the glove and cuff only: the flat sleeve extension is replaced by a jointed arm drawn live
+yy, xx = np.mgrid[0:small.shape[0], 0:800]
+small[(yy >= 196) & (xx > 379 - (yy - 205) * 0.56), 3] = 0
+Image.fromarray(small).crop((0, 0, 400, 330)).save(f"{out}/hand.webp", quality=86)
+json.dump({"size": [int(x1 - x0), int(y1 - y0)], "nib": [218 * scale, 631 * scale], "wrist": [348, 254],
            "path": np.round(path, 4).tolist()}, open(f"{out}/margins-strokes.json", "w"), separators=(",", ":"))

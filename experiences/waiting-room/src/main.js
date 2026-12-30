@@ -1075,8 +1075,8 @@ function leaveLaunch(){ look.yaw=look.pitch=0; look.id=null; $("#autocam").hidde
 // Her handwriting closes the story, stroke by stroke in the order it was written.
 // Each pixel stores when the pen reached it (red), its ink (green) and its colour (blue).
 const pen=(()=>{
-  const el=$("#letters"), canvas=el.querySelector("canvas"), source=el.querySelector(".strokes"), hand=el.querySelector(".hand");
-  const {size:[w,h],nib,path}=JSON.parse(el.querySelector("script").textContent), c=canvas.getContext("2d");
+  const el=$("#letters"), canvas=el.querySelector(".ink"), armCanvas=el.querySelector(".arm"), source=el.querySelector(".strokes"), hand=el.querySelector(".hand");
+  const {size:[w,h],nib,wrist,path}=JSON.parse(el.querySelector("script").textContent), c=canvas.getContext("2d"), a=armCanvas.getContext("2d");
   canvas.width=w; canvas.height=h;
   let data=null, shown=-1;
   function paint(p){
@@ -1089,13 +1089,59 @@ const pen=(()=>{
       out.data.set(data[i+2]>127?[214,74,60]:[250,232,190],i); out.data[i+3]=data[i+1]; }
     c.putImageData(out,0,0);
   }
+  // The glove is a picture; the sleeve is drawn live as a forearm, an elbow and an upper arm
+  // that leaves the screen, so the arm bends and swings as the pen travels along the line.
+  function sleeve(W,E,O,s){
+    const mix=(p,q,k)=>[p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k];
+    const A=mix(E,W,0.3), B=mix(E,O,0.25), spine=[];
+    for(let i=0;i<=10;i++) spine.push(mix(W,A,i/10));
+    for(let i=1;i<=12;i++){const k=i/12; spine.push(mix(mix(A,E,k),mix(E,B,k),k));}
+    for(let i=1;i<=12;i++) spine.push(mix(B,O,i/12));
+    const lengths=[0]; for(let i=1;i<spine.length;i++) lengths.push(lengths[i-1]+Math.hypot(spine[i][0]-spine[i-1][0],spine[i][1]-spine[i-1][1]));
+    const elbow=Math.hypot(E[0]-W[0],E[1]-W[1]);
+    // half widths: slim wrist, fuller forearm, soft elbow, broad upper sleeve
+    const stops=[[0,44],[0.3,64],[0.68,90],[1,72],[1.35,98],[2.6,124]];
+    const width=(d)=>{const k=d/elbow; let i=1; while(i<stops.length-1&&stops[i][0]<k) i++; const [k0,w0]=stops[i-1],[k1,w1]=stops[i]; return (w0+(w1-w0)*clamp((k-k0)/(k1-k0),0,1))*s;};
+    const left=[], right=[];
+    spine.forEach((q,i)=>{const m=spine[Math.max(0,i-1)], n=spine[Math.min(spine.length-1,i+1)], dx=n[0]-m[0], dy=n[1]-m[1], l=Math.hypot(dx,dy)||1, r=width(lengths[i]);
+      left.push([q[0]+dy/l*r,q[1]-dx/l*r]); right.push([q[0]-dy/l*r,q[1]+dx/l*r]);});
+    const shape=()=>{a.beginPath(); left.forEach((q,i)=>i?a.lineTo(...q):a.moveTo(...q)); right.reverse().forEach((q)=>a.lineTo(...q)); right.reverse(); a.closePath();};
+    a.save(); a.shadowColor="#000a"; a.shadowBlur=16; a.shadowOffsetX=8; a.shadowOffsetY=12; a.fillStyle="#3b0c18"; shape(); a.fill(); a.restore();
+    a.save(); shape(); a.clip(); a.lineCap="round";
+    const line=(pts,colour,size,blur)=>{a.filter=`blur(${blur*s}px)`; a.strokeStyle=colour; a.lineWidth=size*s; a.beginPath(); pts.forEach((q,i)=>i?a.lineTo(...q):a.moveTo(...q)); a.stroke();};
+    line(spine.map((q,i)=>mix(q,left[i],0.45)),"#6e1f30",34,12);
+    line(spine.map((q,i)=>mix(q,right[i],0.8)),"#1b040b",40,12);
+    // folds gather where the arm bends
+    for(const [i,tilt,len] of [[13,0.5,0.9],[16,-0.2,1],[19,-0.7,0.8],[7,0.3,0.55],[29,0.4,0.7]]){
+      const q=spine[i], from=mix(q,right[i],len), to=mix(spine[Math.min(spine.length-1,i+Math.round(tilt*5))],left[i],0.35), mid=mix(mix(from,to,0.5),spine[Math.min(spine.length-1,i+2)],0.6);
+      a.filter=`blur(${3*s}px)`; a.strokeStyle="#14020799"; a.lineWidth=9*s; a.beginPath(); a.moveTo(...from); a.quadraticCurveTo(...mid,...to); a.stroke();
+      a.strokeStyle="#8a2c4055"; a.lineWidth=5*s; a.beginPath(); a.moveTo(from[0]-7*s,from[1]-7*s); a.quadraticCurveTo(mid[0]-7*s,mid[1]-7*s,to[0]-7*s,to[1]-7*s); a.stroke(); }
+    a.restore();
+  }
   function move(p,leaving){
-    hand.hidden=leaving>=1||reduced; if(hand.hidden) return;
+    armCanvas.hidden=leaving>=1||reduced; if(armCanvas.hidden||!hand.naturalWidth) return;
+    const view=vp.getBoundingClientRect(), box=el.getBoundingClientRect(), W=view.width, H=view.height, ratio=Math.min(2,devicePixelRatio||1);
+    if(armCanvas.width!==Math.round(W*ratio)||armCanvas.height!==Math.round(H*ratio)){ armCanvas.width=Math.round(W*ratio); armCanvas.height=Math.round(H*ratio); }
+    Object.assign(armCanvas.style,{left:`${view.left-box.left}px`,top:`${view.top-box.top}px`,width:`${W}px`,height:`${H}px`,opacity:1-leaving});
+    a.setTransform(ratio,0,0,ratio,0,0); a.clearRect(0,0,W,H);
     let n=path.findIndex((q)=>q[0]>=p); if(n<0) n=path.length-1;
     const [t1,x1,y1]=path[n], [t0,x0,y0]=path[Math.max(0,n-1)], k=t1>t0?clamp((p-t0)/(t1-t0),0,1):1;
-    hand.style.left=`calc(${(x0+(x1-x0)*k+leaving*0.5)*100}% - ${nib[0]*82}%)`;
-    hand.style.top=`${(y0+(y1-y0)*k+leaving)*canvas.clientHeight-nib[1]*hand.clientHeight}px`;
-    hand.style.opacity=1-leaving;
+    const s=box.width*0.72/800, writingNow=p>0&&p<1?1:0;
+    // small loops of the pen on top of the travel along the line
+    const tip=[box.left-view.left+(x0+(x1-x0)*k)*box.width+Math.sin(p*420)*4*s*writingNow+leaving*box.width*0.4,
+               box.top-view.top+(y0+(y1-y0)*k)*canvas.clientHeight+Math.cos(p*560)*7*s*writingNow+leaving*H*0.3];
+    const across=clamp((tip[0]-(box.left-view.left))/box.width,0,1);
+    const turn=0.2-0.34*across+Math.sin(p*420+1)*0.025*writingNow, cos=Math.cos(turn), sin=Math.sin(turn);
+    const dx=(wrist[0]-nib[0])*s, dy=(wrist[1]-nib[1])*s;
+    const joint=[tip[0]+dx*cos-dy*sin,tip[1]+dx*sin+dy*cos];
+    // the forearm keeps its length and swings from an elbow resting below the line
+    const bearing=0.86-0.42*across, reach=400*s;
+    const elbow=[joint[0]+Math.cos(bearing)*reach,joint[1]+Math.sin(bearing)*reach];
+    // the elbow sticks out, and the upper arm turns back down towards the body
+    const shoulder=[elbow[0]-150*s+90*s*across,H+180];
+    sleeve([joint[0]-12*s*cos,joint[1]-12*s*sin],elbow,shoulder,s);
+    a.save(); a.translate(...tip); a.rotate(turn); a.shadowColor="#0009"; a.shadowBlur=12; a.shadowOffsetX=8; a.shadowOffsetY=10;
+    a.drawImage(hand,-nib[0]*s,-nib[1]*s,hand.naturalWidth*s,hand.naturalHeight*s); a.restore();
   }
   return {paint,move};
 })();
