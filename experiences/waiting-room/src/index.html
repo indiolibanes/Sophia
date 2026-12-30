@@ -5,7 +5,7 @@ main #count{font-family:'Rubik Glitch',Georgia;font-weight:400}main.launch{backg
 *{box-sizing:border-box}body{margin:0;background:#101d28;color:#f6f1df;font:16px/1.5 system-ui}main{height:100dvh;display:flex;flex-direction:column}
 #viewport{position:relative;flex:1;overflow:hidden;min-height:0}canvas,#veil,#next{position:absolute;inset:0;width:100%;height:100%;display:block}#mem,#veil,#next{pointer-events:none}
 #veil{opacity:0;background:radial-gradient(ellipse,transparent 40%,#080a1c 100%)}#next{opacity:0;background:#efe9da}
-#cap{position:absolute;left:0;right:0;bottom:14px;text-align:center;font:19px Georgia;padding:0 16px;text-shadow:0 1px 6px #000,0 0 3px #000}
+#cap{position:absolute;left:0;right:0;bottom:14px;text-align:center;font:19px Georgia;padding:0 16px;text-shadow:0 1px 6px #000,0 0 3px #000;text-wrap:balance;overflow:hidden}#cap span{display:inline-block}#cap .from-left{animation:cap-left .55s cubic-bezier(.2,.8,.2,1) backwards}#cap .from-right{animation:cap-right .55s cubic-bezier(.2,.8,.2,1) backwards}@keyframes cap-left{from{transform:translateX(-60vw);opacity:0}}@keyframes cap-right{from{transform:translateX(60vw);opacity:0}}@media (prefers-reduced-motion:reduce){#cap span{animation:none!important}}
 footer{flex-wrap:wrap;display:flex;gap:8px;justify-content:center;padding:8px}button{background:#192d39;color:inherit;border:1px solid #54717d;border-radius:3px;min-height:44px;padding:8px 18px;font:inherit}
 #bar{height:2px;width:0;background:#c2e3dc}
 #viewport{touch-action:none;user-select:none}main:not([data-mode=explore]) .ex,main:not([data-mode=explore]) #dpad{display:none}
