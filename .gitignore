@@ -37,4 +37,6 @@ work-in-progress/
 *.zip
 # README screenshots.
 !docs/media/*.webp
+# The owner handwriting used by the ending of The Waiting Room.
+!experiences/waiting-room/assets/letters/*.webp
 *.7z
