@@ -5,7 +5,7 @@ import rocketData from "../assets/eclipse-runner.glb";
 import astroData from "../assets/sophia-astronaut.glb";
 import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
 import {closeFlightSuit} from "./flight-suit.mjs";
-import {buildAscent,FLY,ORBIT,LEAVE,SATURN_AT,WRITE,DONE} from "./ascent.js";
+import {buildAscent,FLY,ORBIT,LEAVE,SATURN_AT,DOT,WRITE,DONE} from "./ascent.js";
 import {clone as cloneRig} from "three/addons/utils/SkeletonUtils.js";
 import {dressFlightUniform, CLOTH} from "./flight-uniform.mjs";
 import {buildOrbitReading} from "./orbit-reading.js";
@@ -975,6 +975,15 @@ const air=new T.Mesh(new T.SphereGeometry(1.035,96,64),new T.ShaderMaterial({uni
   fragmentShader:`uniform vec3 sun; varying vec3 n; varying vec3 v; void main(){float e=clamp(-dot(n,v)*3.6,0.,1.); gl_FragColor=vec4(.18,.45,1.,pow(e,2.)*(.25+.75*smoothstep(-.3,.6,dot(n,sun))));}`})); earth.add(air);
 const PAD_AT=200;
 const ascent=buildAscent(T,{space,earth,earthUniforms,nightStars,hemi:skyLight,rim,rocket,height:RH});
+// look around during the flight: her composition stays, the viewer only swings round it
+const look={yaw:0,pitch:0,id:null,x:0,y:0}, orbitQ=new T.Quaternion(), tiltQ=new T.Quaternion();
+function swing(dx,dy){ look.yaw-=dx*0.005; look.pitch=clamp(look.pitch-dy*0.004,-0.7,0.7); }
+function lookAround(u){
+  $("#autocam").hidden=!(Math.abs(look.yaw)+Math.abs(look.pitch)>0.02&&u<WRITE);
+  const pivot=u<FLY||(rocket.visible&&rocket.position.y>-30)?rocket.position:V(0,0,0);
+  orbitQ.setFromAxisAngle(V(0,1,0),look.yaw); tiltQ.setFromAxisAngle(V(1,0,0).applyQuaternion(spaceCam.quaternion),look.pitch); orbitQ.multiply(tiltQ);
+  spaceCam.position.sub(pivot).applyQuaternion(orbitQ).add(pivot); spaceCam.quaternion.premultiply(orbitQ);
+}
 function renderLaunch(u){
   showTries(false); $("main").classList.add("launch"); stage(true); useRig("suit"); paws.forEach((g)=>g.visible=false); body.visible=false; fox.visible=false; ring.visible=false;
   space.add(rocket,lpad.group); hatch.visible=u<2; rocket.visible=true; lpad.group.visible=u<FLY;
@@ -987,22 +996,23 @@ function renderLaunch(u){
     rocket.position.set(PAD.x+rattle,BASE+lift,PAD.z); lpad.update(u,span(u,8.6,9.4),span(u,7.2,8.8),span(u,12,13),reduced); engines(u>8.4,u);
     const up=span(u,9.4,12.6), turn=span(u,0,9); spaceCam.fov=lens(46);
     spaceCam.position.set(PAD.x+4.6-2*turn,PAD.y+0.5,PAD.z+8+1.4*up); spaceCam.lookAt(PAD.x,PAD.y+2.3+up*4.4,PAD.z); }
-  else { engines(u<WRITE,u); spaceCam.fov=lens(u<ORBIT?48:46); }
+  else { engines(u<DOT,u); spaceCam.fov=lens(u<ORBIT?48:46); }
   ascent.update(u,spaceCam,reduced,lift);
+  lookAround(u);
   spaceCam.updateProjectionMatrix();
-  saturn.update(u<SATURN_AT?0:13.5+(u-SATURN_AT)*1.0,spaceCam,spaceCam.position,V(0,0,0),0.1,reduced);
+  saturn.update(u<SATURN_AT||u>=DOT?0:13.5+(u-SATURN_AT)*1.0,spaceCam,spaceCam.position,V(0,0,0),0.1,reduced);
   r.render(space,spaceCam); clearMem();
   const n=$("#count"), sec=Math.floor(u-3.4); n.hidden=!(sec>=0&&sec<6); if(!n.hidden) n.textContent=5-sec;
-  const alt=ascent.altitude(u), tag=$("#alt"); tag.hidden=!alt; if(alt) tag.textContent=L.layers[alt.layer]+" · "+alt.km.toLocaleString(lang)+" km";
+  const alt=ascent.altitude(u), seen=u>DOT+3&&u<WRITE-1, tag=$("#alt"); tag.hidden=!alt&&!seen; if(alt) tag.textContent=L.layers[alt.layer]+" · "+alt.km.toLocaleString(lang)+" km"; else if(seen) tag.textContent=L.voyager;
   $("#black").style.opacity=Math.max(1-span(u,0,1.4),span(u,FLY-0.7,FLY)*(1-span(u,FLY,FLY+1)),span(u,ORBIT-0.6,ORBIT)*(1-span(u,ORBIT,ORBIT+0.9)),
-    span(u,SATURN_AT-0.9,SATURN_AT)*(1-span(u,SATURN_AT,SATURN_AT+1.2)),span(u,WRITE-1.6,WRITE));
+    span(u,SATURN_AT-0.9,SATURN_AT)*(1-span(u,SATURN_AT,SATURN_AT+1.2)),span(u,DOT-1.2,DOT)*(1-span(u,DOT,DOT+1.6)),span(u,WRITE-1.4,WRITE));
   writing(u);
   $("#nextbtn").hidden=mode!=="end"; $("#hint").hidden=true;
   let cap="", a=0;
-  for(const [x0,x1,key_] of [[0.8,3.2,"window"],[41,47,"orbit"],[58,63,"journey"],[DONE-2,999,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
+  for(const [x0,x1,key_] of [[0.8,3.2,"window"],[41,47,"orbit"],[58,63,"journey"],[DOT+2,WRITE-1,"dot"],[DONE-2,999,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
   overlay(cap,0,0,false,a);
 }
-function leaveLaunch(){ ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
+function leaveLaunch(){ look.yaw=look.pitch=0; look.id=null; $("#autocam").hidden=true; ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
 // her handwriting closes the story, from left to right, then the red underline
 function writing(u){
   const el=$("#letters"); el.hidden=u<WRITE; if(el.hidden) return;
@@ -1374,7 +1384,7 @@ $("#play").onclick=()=>{ audio();
 $("#go").onclick=()=>{ auto=true; leg=0; leap=null; if(mode==="explore") route=plan(); paused=false; ac&&ac.resume(); setPlay("pause"); };
 $("#view").onclick=()=>{ if(mode==="hop"){ P.first=!P.first; $("#view").textContent=P.first?L.third:L.first; return; } P.third=!P.third; $("#view").textContent=P.third?L.first:L.third; };
 $("#sound").onclick=()=>{soundOn=!soundOn; if(master) master.gain.value=soundOn?1:0;$("#sound").textContent=soundOn?L.soundOn:L.soundOff;};
-function applyLang(){ L=TEXT[lang]; document.documentElement.lang=lang==="pt"?"pt-BR":lang; $("#lang").textContent=L.flag; setPlay(playKey); $("#go").textContent=L.go; $("#films").textContent=L.films; $("#view").textContent=P.third?L.first:L.third; $("#sound").textContent=soundOn?L.soundOn:L.soundOff; $("#hint").textContent=mode==="hop"?L.hopHint:L.hint; $("#touchhint").textContent=L.touch; $("#nextbtn").textContent=L.next+" ▶"; say(); }
+function applyLang(){ L=TEXT[lang]; document.documentElement.lang=lang==="pt"?"pt-BR":lang; $("#lang").textContent=L.flag; setPlay(playKey); $("#go").textContent=L.go; $("#films").textContent=L.films; $("#autocam").textContent=L.autocam; $("#view").textContent=P.third?L.first:L.third; $("#sound").textContent=soundOn?L.soundOn:L.soundOff; $("#hint").textContent=mode==="hop"?L.hopHint:L.hint; $("#touchhint").textContent=L.touch; $("#nextbtn").textContent=L.next+" ▶"; say(); }
 $("#lang").onclick=()=>{ const all=Object.keys(TEXT); lang=all[(all.indexOf(lang)+1)%all.length]; try{localStorage.setItem("sophia-lang",lang);}catch{} applyLang(); if(ready) draw(); };
 $("#films").onclick=()=>{ if(!ready) return; audio(); paused=false; startFilm(); };
 $("#nextbtn").onclick=()=>{ ac&&ac.resume(); if(mode==="end") startFilm(); else if(mode==="wait") startHop(); else if(mode==="cabin"&&suited&&suitT>=CHANGE) startLaunch(); $("#nextbtn").style.top=""; };
@@ -1429,6 +1439,12 @@ vp.addEventListener("pointermove",(e)=>{ const b=vp.getBoundingClientRect(), u=(
 function release(e,tap){ const start=presses.get(e.pointerId); presses.delete(e.pointerId); looks.delete(e.pointerId);
   if(e.pointerId===stick.id){ Object.assign(stick,{id:null,f:0,s:0}); $("#stick").classList.remove("on"); $("#stick").style.left=""; $("#stick").style.top=""; $("#knob").style.transform=""; }
   if(tap&&start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])<10) act(e); }
+const flying=()=>$("main").classList.contains("launch");
+vp.addEventListener("pointerdown",(e)=>{ if(flying()&&e.target.tagName!=="BUTTON"){ look.id=e.pointerId; look.x=e.clientX; look.y=e.clientY; vp.setPointerCapture(e.pointerId); } });
+vp.addEventListener("pointermove",(e)=>{ if(!flying()) return; if(document.pointerLockElement===vp) swing(e.movementX,e.movementY); else if(look.id===e.pointerId){ swing(e.clientX-look.x,e.clientY-look.y); look.x=e.clientX; look.y=e.clientY; } });
+for(const n of ["pointerup","pointercancel"]) vp.addEventListener(n,(e)=>{ if(look.id===e.pointerId) look.id=null; });
+addEventListener("keydown",(e)=>{ const d={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,-24],ArrowDown:[0,24]}[e.code]; if(d&&flying()){ e.preventDefault(); swing(...d); } });
+$("#autocam").addEventListener("click",()=>{ look.yaw=look.pitch=0; });
 vp.addEventListener("pointerleave",()=>{edge=0;last_=null;});
 vp.addEventListener("pointerup",(e)=>release(e,true));
 vp.addEventListener("pointercancel",(e)=>release(e,false));

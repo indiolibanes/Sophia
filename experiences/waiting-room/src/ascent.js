@@ -1,6 +1,6 @@
 // The climb after liftoff: the layers of the atmosphere, a slow orbit, then the dark
 // departure with a distant sun and only the ship's own lights.
-export const FLY = 13, ORBIT = 33, LEAVE = 55, SATURN_AT = 66, WRITE = 81, DONE = 91;
+export const FLY = 13, ORBIT = 33, LEAVE = 55, SATURN_AT = 66, DOT = 79, WRITE = 90, DONE = 100;
 
 export function buildAscent(T, { space, earth, earthUniforms, nightStars, hemi, rim, rocket, height }) {
   const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -53,6 +53,18 @@ export function buildAscent(T, { space, earth, earthUniforms, nightStars, hemi, 
     const material = new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: T.DoubleSide });
     return Array.from({ length: STEPS }, (_, k) => { const m = new T.Mesh(tile, material.clone()); trail.add(m); return { m, b, k }; });
   });
+  // the Pale Blue Dot: bands of scattered sunlight and, inside one, a single point
+  const beams = new T.Group(); extras.add(beams); beams.rotation.z = -0.32;
+  for (const [x, width, color, strength] of [[-3.2, 1.5, 0x6b3b63, 0.3], [0.45, 1.9, 0x9a6a3c, 0.42], [2.7, 0.9, 0x3d6a55, 0.24]]) {
+    const beam = new T.Mesh(new T.PlaneGeometry(width, 40), new T.ShaderMaterial({
+      uniforms: { tint: { value: new T.Color(color) }, strength: { value: strength } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+      vertexShader: "varying vec2 u; void main(){u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader: "uniform vec3 tint; uniform float strength; varying vec2 u; void main(){float e=sin(3.1416*u.x); gl_FragColor=vec4(tint, e*e*strength);}",
+    }));
+    beam.position.x = x; beam.renderOrder = 1; beams.add(beam);
+  }
+  const dot = sprite(glow("rgba(190,222,255,1)", 64), { blending: T.AdditiveBlending }); extras.add(dot);
+  dot.position.set(0.45 * Math.cos(0.32), -0.45 * Math.sin(0.32), 0.1); dot.scale.setScalar(0.11); dot.renderOrder = 2;
   function rainbow(on, u, reduced, length = 1) {
     trail.visible = on; if (!on) return;
     const w = 0.15, step = 0.34 * length;
@@ -77,12 +89,12 @@ export function buildAscent(T, { space, earth, earthUniforms, nightStars, hemi, 
   };
 
   function update(u, camera, reduced, padLift) {
-    const climbing = u >= FLY && u < ORBIT, orbiting = u >= ORBIT && u < LEAVE, leaving = u >= LEAVE && u < SATURN_AT, far = u >= SATURN_AT;
+    const climbing = u >= FLY && u < ORBIT, orbiting = u >= ORBIT && u < LEAVE, leaving = u >= LEAVE && u < SATURN_AT, far = u >= SATURN_AT && u < DOT, looking = u >= DOT;
     const dark = ease(LEAVE, LEAVE + 6, u);
     hemi.intensity = 0.9 - 0.86 * dark; rim.intensity = 2.2 - 1.9 * dark;
     if (u < FLY) space.background.setHex(0x02030a); else skyAt(u);
-    if (leaving || far) space.background.setHex(0x010105);
-    nightStars.visible = u < FLY || u > 24;
+    if (leaving || far || looking) space.background.setHex(0x010105);
+    nightStars.visible = (u < FLY || u > 24) && !looking;
     earth.visible = climbing || orbiting || leaving;
     for (const c of clouds) {
       c.visible = climbing && u < 19;
@@ -119,16 +131,20 @@ export function buildAscent(T, { space, earth, earthUniforms, nightStars, hemi, 
       rocket.scale.setScalar(0.24 + 0.22 * v); rocket.position.set(1.1 + 0.3 * v - 3 * (1 - v) * 0.4, -1.4 + 0.7 * v, 2); rocket.rotation.z = -1.15;
       rainbow(true, u, reduced);
     } else if (far) {
-      const v = clamp((u - SATURN_AT) / (WRITE - SATURN_AT));
+      const v = clamp((u - SATURN_AT) / (DOT - SATURN_AT));
       camera.position.set(0, 0, 11); camera.lookAt(0, 0, 0);
       rocket.scale.setScalar(0.34 - 0.14 * v); rocket.position.set(-2.4 + 2.7 * v, -1.7 + 0.9 * v, 0); rocket.rotation.z = -1.05;
-      rainbow(u < WRITE - 1, u, reduced, 0.7);
+      rainbow(true, u, reduced, 0.7);
+    } else if (looking) { // turning round, from very far away
+      camera.position.set(0, 0, 11); camera.lookAt(0, 0, 0);
+      rocket.position.set(0, -60, 0); rainbow(false);
     }
-    sun.visible = core.visible = u >= LEAVE - 6;
+    beams.visible = dot.visible = looking && u < WRITE;
+    sun.visible = core.visible = u >= LEAVE - 6 && !looking;
     const show = ease(LEAVE - 6, LEAVE + 2, u);
     sun.position.set(-7.5, 3.6, -14); core.position.copy(sun.position); sun.scale.setScalar(2.6 * show); core.scale.setScalar(show);
     lamp.intensity = 5 * dark; burn.intensity = u > 8.4 ? 1.2 + 4 * dark : 0;
-    for (const b of beacons) { b.visible = u >= LEAVE && (reduced || Math.floor(u * 2) % 3 !== 0); }
+    for (const b of beacons) { b.visible = u >= LEAVE && !looking && (reduced || Math.floor(u * 2) % 3 !== 0); }
   }
   function off() { trail.visible = false; lamp.intensity = burn.intensity = 0; beacons.forEach((b) => (b.visible = false)); }
   off();
