@@ -777,7 +777,7 @@ function writeCaption(el,text){
   const art=span("art"); art.setAttribute("aria-hidden","true");
   const step=Math.min(28,650/Math.max(1,text.length)); let n=0;
   for(const word of text.split(" ").filter(Boolean)){
-    const w=span("word"); for(const letter of word){ const l=span("letter",letter); l.style.animationDelay=Math.round(n++*step)+"ms"; w.append(l); }
+    const w=span("word"); for(const letter of word){ const l=span("letter",letter); l.dataset.ch=letter; l.style.animationDelay=Math.round(n++*step)+"ms"; w.append(l); }
     art.append(w," "); }
   el.replaceChildren(...(text?[span("sr",text),art]:[]));
 }
