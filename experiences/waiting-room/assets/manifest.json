@@ -1,16 +1,16 @@
 [
   {
     "id": "sophia.waiting-room.mascot",
-    "revision": "R1",
+    "revision": "R3",
     "file": "sophia-mascot.glb",
-    "sha256": "ceb2f0f59900d15068e2aec621afe80b08d69b52643e19f8a1e76edb6dd2b2ad",
-    "bytes": 2678772,
+    "sha256": "45ef9226cda174f0832bec72d261c01956e669ccae3fed80d61eeb70e1621dad",
+    "bytes": 2779464,
     "format": "glb",
     "source": {
       "file": "Sophia_mascot_v1_6_1.glb",
       "sha256": "2c7e68a9695195dc78506a5874c6d25036d1750240e82fa3e75cf8240117920e"
     },
-    "transformation": "Animations removed, six expressions kept, WebP textures up to 1024 px, meshopt.",
+    "transformation": "Animations removed, six expressions kept, WebP textures up to 1024 px, meshopt. Blink_Both eye and eyelid positions corrected from R1 with tools/repair-optimized-blink.mjs.",
     "distribution": "private",
     "license_status": "PENDING",
     "qa_status": "PENDING",
