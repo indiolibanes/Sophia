@@ -7,7 +7,8 @@ import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
 import {closeFlightSuit} from "./flight-suit.mjs";
 import {buildAscent,FLY,ORBIT,LEAVE,SATURN_AT,DOT,WRITE,DONE} from "./ascent.js";
 import {clone as cloneRig} from "three/addons/utils/SkeletonUtils.js";
-import {dressFlightUniform, CLOTH} from "./flight-uniform.mjs";
+import {dressFlightUniform, fixForeheadStar, CLOTH} from "./flight-uniform.mjs";
+import {buildHelmetBubble} from "./helmet-bubble.mjs";
 import {buildOrbitReading} from "./orbit-reading.js";
 import {buildRecDeck} from "./rec-deck.js";
 import {buildTransformation, CHANGE, SWAP} from "./transformation.js";
@@ -610,7 +611,9 @@ function blinkTail(amount,time){
   tailLight.intensity=k*3.2;
   ["Tail_02","Tail_04","Tail_06"].forEach((n,i)=>{const b=B["POC_"+n]; if(!b) return; b.getWorldPosition(flares[i].position); flares[i].scale.setScalar(0.38+0.3*k); flares[i].material.opacity=fox.visible?k*0.55:0; if(i===1) tailLight.position.copy(flares[i].position);});
 }
-function useRig(name){ const rig=RIG[name]; if(!rig) return; ({B,rest,faces,tailGlow}=rig); for(const k in RIG) RIG[k].model.visible=RIG[k]===rig; }
+function useRig(name){ const rig=RIG[name]; if(!rig) return;
+  // every scene starts unbuckled; only the chair scene straps her in
+  if(RIG.flight) RIG.flight.helmet.visible=false; ({B,rest,faces,tailGlow}=rig); for(const k in RIG) RIG[k].model.visible=RIG[k]===rig; }
 // Two suited rigs from the same kit: the white one with its helmet for the launch,
 // and the blue flight uniform for the deck and the film scenes.
 function setupSuit(g){
@@ -627,7 +630,7 @@ function addSuit(name,model,nylon){
     if(o.isBone){ rig.B[o.name.replace(/^mixamorig:?/,"")]=o; rig.rest.set(o,o.quaternion.clone()); } });
   model.scale.setScalar(K); const holder=new T.Group(); holder.add(model); fox.add(holder); const keep=[fox.position.clone(),fox.rotation.clone()]; fox.position.set(0,0,0); fox.rotation.set(0,0,0); fox.updateMatrixWorld(true);
   const bb=new T.Box3().setFromObject(model,true); model.position.y=-bb.min.y; fox.updateMatrixWorld(true); const hips=wp(rig.B.Hips); model.position.x-=hips.x; model.position.z-=hips.z;
-  model.updateMatrixWorld(true); if(name==="flight") dressFlightUniform(T,model,rig.B,card);
+  model.updateMatrixWorld(true); if(name==="flight"){ dressFlightUniform(T,model,rig.B,card); rig.helmet=buildHelmetBubble(T,model,rig.B); } fixForeheadStar(T,model,rig.B);
   model.visible=false; RIG[name]=rig; fox.position.copy(keep[0]); fox.rotation.copy(keep[1]);
 }
 function face(w){ const shut=clamp(((w.Blink_Both||0)-0.2)/0.6); w={...w,Blink_Both:shut}; for(const k in w) if(k!=="Blink_Both") w[k]*=1-shut;
@@ -1049,31 +1052,35 @@ function writing(u){
 }
 
 // ---------- the two film scenes ----------
-const reading=buildOrbitReading(T,{solid,flat,card});
+const reading=buildOrbitReading(T,{solid,flat,card,earth});
+// the belt and the bubble helmet belong to the chair only
+const strapIn=()=>{ if(RIG.flight) RIG.flight.helmet.visible=true; };
 const FILM={read:8, end:15.5};
+const FACING=pi+0.62; // turned toward the window
 const lens=(deg)=>{ cam.fov=360/pi*Math.atan(Math.tan(deg*pi/360)*clamp(1.15/cam.aspect,1,2.1)); };
 const blush=(v)=>faces.forEach((m)=>{ const i=m.morphTargetDictionary.Blush; if(i!==undefined) m.morphTargetInfluences[i]=v; });
 function readScene(t){
-  stage(3); useRig("flight");
+  stage(3); useRig("flight"); strapIn();
   const lookUp=span(t,0,0.9)*(1-span(t,1,1.8))+span(t,3,3.5)*(1-span(t,4.3,4.9))+span(t,6,6.9);
   const lifting=span(t,4.9,5.5)*(1-span(t,5.6,6.2)), breath=reduced?0:Math.sin(t*2.2)*0.006;
-  pose({x:0,z:0,h:pi-0.45,sit:1,time:t,mood:{Curious:span(t,3,3.5)*(1-span(t,4.3,4.9)),Smile:span(t,6.4,7.4),Thoughtful:span(t,1.4,2)*(1-span(t,3,3.4))}});
+  pose({x:0,z:0,h:FACING,sit:1,time:t,mood:{Curious:span(t,3,3.5)*(1-span(t,4.3,4.9)),Smile:span(t,6.4,7.4),Thoughtful:span(t,1.4,2)*(1-span(t,3,3.4))}});
   fox.position.y=0.2+breath; fox.updateMatrixWorld(true);
-  const h=pi-0.45, fwd=V(-Math.sin(h),0,-Math.cos(h)), right=V(Math.cos(h),0,-Math.sin(h)), up=V(0,1,0);
+  const h=FACING, fwd=V(-Math.sin(h),0,-Math.cos(h)), right=V(Math.cos(h),0,-Math.sin(h)), up=V(0,1,0);
   const shoulders=wp(B.RightArm).add(wp(B.LeftArm)).multiplyScalar(0.5);
   const arm=wp(B.RightArm).distanceTo(wp(B.RightForeArm))+wp(B.RightForeArm).distanceTo(wp(B.RightHand));
-  const hold=shoulders.clone().addScaledVector(fwd,arm*0.82).addScaledVector(up,-arm*0.42);
+  const hold=shoulders.clone().addScaledVector(fwd,arm*0.82).addScaledVector(up,-arm*1.02);
   reading.book.position.copy(hold); reading.book.rotation.set(0.42,h+pi,0,"YXZ");
   for(const [side,name] of [[1,"Right"],[-1,"Left"]]){
     const grip=hold.clone().addScaledVector(right,side*0.17).addScaledVector(up,-0.01+(side<0?lifting*0.07:0));
     reach([B[name+"ForeArm"],B[name+"Arm"]],B[name+"Hand"],grip,1); }
   reading.page.rotation.z=0.16+lifting*1.3;
-  spin(B.Neck,right,-0.2*(1-lookUp)); spin(B.Head,right,-0.3*(1-lookUp)+0.06*lookUp); spin(B.Head,up,-0.5*lookUp);
+  spin(B.Neck,right,-0.2*(1-lookUp)); spin(B.Head,right,-0.3*(1-lookUp)+0.06*lookUp); spin(B.Head,up,0.3*lookUp);
   blinkTail(0.15,t);
   const hips=wp(B.Hips); reading.chair.position.set(hips.x,hips.y-0.09,hips.z); reading.chair.rotation.y=h+pi;
   reading.paint(t);
   const drift=reduced?0:span(t,0,FILM.read);
-  lens(40); cam.position.set(-0.6+drift*0.3,1.12,2.55-drift*0.2); cam.lookAt(0.12,hips.y+0.27,0);
+  const tall=cam.aspect<1; // on a phone, keep her in the middle
+  lens(36); cam.position.set((tall?-0.1:0.1)+drift*0.25,1.15,2.55-drift*0.25); cam.lookAt(tall?0.14:0.55,hips.y+0.3,0);
   cam.updateProjectionMatrix(); r.render(reading.scene,cam);
 }
 const along=(t,keys)=>{ let i=1; while(i<keys.length-1&&t>keys[i][0]) i++; const [a,p]=keys[i-1],[b,q]=keys[i], k=span(t,a,b); return p.map((v,n)=>v+(q[n]-v)*k); };
