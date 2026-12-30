@@ -1072,12 +1072,37 @@ function renderLaunch(u){
   overlay(cap,0,0,false,a);
 }
 function leaveLaunch(){ look.yaw=look.pitch=0; look.id=null; $("#autocam").hidden=true; $("#relaunch").hidden=true; ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
-// her handwriting closes the story, from left to right, then the red underline
+// Her handwriting closes the story, stroke by stroke in the order it was written.
+// Each pixel stores when the pen reached it (red), its ink (green) and its colour (blue).
+const pen=(()=>{
+  const el=$("#letters"), canvas=el.querySelector("canvas"), source=el.querySelector(".strokes"), hand=el.querySelector(".hand");
+  const {size:[w,h],nib,path}=JSON.parse(el.querySelector("script").textContent), c=canvas.getContext("2d");
+  canvas.width=w; canvas.height=h;
+  let data=null, shown=-1;
+  function paint(p){
+    if(!data){ if(!source.complete||!source.naturalWidth) return;
+      const off=document.createElement("canvas"); off.width=w; off.height=h; const o=off.getContext("2d",{willReadFrequently:true});
+      o.drawImage(source,0,0); data=o.getImageData(0,0,w,h).data; }
+    const step=Math.round(p*255); if(step===shown) return; shown=step;
+    const out=c.createImageData(w,h);
+    for(let i=0;i<data.length;i+=4){ if(!data[i+1]||data[i]>=step) continue;
+      out.data.set(data[i+2]>127?[214,74,60]:[250,232,190],i); out.data[i+3]=data[i+1]; }
+    c.putImageData(out,0,0);
+  }
+  function move(p,leaving){
+    hand.hidden=leaving>=1||reduced; if(hand.hidden) return;
+    let n=path.findIndex((q)=>q[0]>=p); if(n<0) n=path.length-1;
+    const [t1,x1,y1]=path[n], [t0,x0,y0]=path[Math.max(0,n-1)], k=t1>t0?clamp((p-t0)/(t1-t0),0,1):1;
+    hand.style.left=`calc(${(x0+(x1-x0)*k+leaving*0.5)*100}% - ${nib[0]*82}%)`;
+    hand.style.top=`${(y0+(y1-y0)*k+leaving)*canvas.clientHeight-nib[1]*hand.clientHeight}px`;
+    hand.style.opacity=1-leaving;
+  }
+  return {paint,move};
+})();
 function writing(u){
   const el=$("#letters"); el.hidden=u<WRITE; if(el.hidden) return;
-  const ink=reduced?1:span(u,WRITE+0.4,WRITE+6), rule=reduced?1:span(u,WRITE+6.3,WRITE+7.6);
-  el.children[0].style.clipPath=`inset(0 ${100-ink*100}% 0 0)`;
-  el.children[1].style.clipPath=`inset(0 ${100-rule*100}% 0 0)`;
+  const p=reduced?1:span(u,WRITE+0.4,WRITE+7.6);
+  pen.paint(p); pen.move(p,span(u,WRITE+7.6,WRITE+8.6));
 }
 
 // ---------- the two film scenes ----------
