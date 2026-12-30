@@ -42,7 +42,7 @@ with sync_playwright() as p:
     page.wait_for_selector("#nextbtn:visible", timeout=180000)
     page.screenshot(path=str(SHOTS / "cabin.png"))
     page.click("#nextbtn")
-    until('state().mode=="end"', seconds=300)
+    until('state().mode=="end"', seconds=900)
     print("launched; errors:", errors)
     page.click("#nextbtn")
     until('state().mode=="filmEnd"', seconds=400)

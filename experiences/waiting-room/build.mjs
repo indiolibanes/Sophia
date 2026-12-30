@@ -13,5 +13,8 @@ const { outputFiles } = await build({
 const script = outputFiles[0].text.replaceAll("</script", "<\\/script");
 const template = await readFile("src/index.html", "utf8");
 await mkdir("dist", { recursive: true });
-const font = (await readFile("assets/launch/Roguepunk.woff2")).toString("base64");
-await writeFile("dist/index.html", template.replace("/*FONT*/", font).replace("/*BUNDLE*/", () => script));
+const font = (await readFile("assets/launch/RubikGlitch-Regular.ttf")).toString("base64");
+const license = await readFile("assets/launch/RubikGlitch-OFL.txt", "utf8");
+const ink = (await readFile("assets/letters/margins.webp")).toString("base64");
+const rule = (await readFile("assets/letters/margins-rule.webp")).toString("base64");
+await writeFile("dist/index.html", template.replace("/*FONT*/", font).replace("/*FONT_LICENSE*/", () => license).replace("/*INK*/", ink).replace("/*RULE*/", rule).replace("/*BUNDLE*/", () => script));
