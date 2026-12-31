@@ -7,7 +7,7 @@ const { outputFiles } = await build({
   bundle: true,
   minify: true,
   write: false,
-  loader: { ".glb": "binary", ".mp3": "binary" },
+  loader: { ".glb": "binary", ".mp3": "binary", ".webp": "dataurl" },
   logLevel: "warning",
 });
 const script = outputFiles[0].text.replaceAll("</script", "<\\/script");

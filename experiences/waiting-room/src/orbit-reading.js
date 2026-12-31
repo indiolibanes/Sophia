@@ -60,7 +60,12 @@ export function buildOrbitReading(T, {solid, flat, card, earth}) {
   wall([-1.25, 2.85, 0.5, 2.82, 0.42], climb);
   add(new T.Mesh(new T.BoxGeometry(0.035, 0.035, 0.02), flat(0xffb24a)), 2.93, 1.35, -1.27, climb);
   const view = buildAscentSky(T); view.sky.visible = false; scene.add(view.sky);
-  const ascent = (on) => { outside.visible = reading.visible = !on; climb.visible = view.sky.visible = on; };
+  const ascent = (on) => { outside.visible = reading.visible = !on; climb.visible = view.sky.visible = on; comet.visible = true; planet.scale.setScalar(13); planet.position.set(2.2, -10.85, -15); planet.rotation.set(0.5, 0, 0.12); };
+  // in orbit: the tall pane again, with the whole planet standing in it
+  const globe = (tall) => {
+    ascent(false); reading.visible = false; climb.visible = true; comet.visible = false;
+    planet.scale.setScalar(tall ? 1.9 : 2.9); planet.position.set(tall ? 0.75 : 5.7, tall ? 4.9 : 2.5, -15); planet.rotation.set(0, 0, 0);
+  };
 
   // console under the window, with a few calm lights
   soft(3.6, 0.2, 0.5, 0x1f263a, 1.0, 0.34, -1.12);
@@ -127,5 +132,5 @@ export function buildOrbitReading(T, {solid, flat, card, earth}) {
     comet.visible = k > 0 && k < 1;
     comet.position.set(6 - 6 * k, 3.1 - 0.45 * k, -6);
   };
-  return {scene, chair, book, leaves, page, paint, ascent, sky: view.uniforms};
+  return {scene, chair, book, leaves, page, paint, ascent, globe, sky: view.uniforms};
 }

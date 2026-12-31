@@ -2,6 +2,8 @@ import * as T from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import foxData from "../assets/sophia-mascot.glb";
 import rocketData from "../assets/eclipse-runner.glb";
+import landData from "../assets/earth/land.webp";
+import { dressRocket } from "./hull.js";
 import astroData from "../assets/sophia-astronaut.glb";
 import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
 import {closeFlightSuit} from "./flight-suit.mjs";
@@ -659,7 +661,8 @@ function reach(chain,end,target,weight){
   for(let n=0;n<10;n++) for(const b of chain){const o=wp(b),a=wp(end).sub(o).normalize(),c=target.clone().sub(o).normalize(); turn(b,new T.Quaternion().setFromUnitVectors(a,c));}
   chain.forEach((b,i)=>{b.quaternion.slerpQuaternions(start[i],b.quaternion.clone(),weight);}); chain[chain.length-1].updateMatrixWorld(true);
 }
-function pose({x,z,h,phase=0,gait=0,hold=0,look=0,sit=0,time=0,mood={},wave=0,slump=0,lift=0,lie=0,ground=0,scratch=0,spread=0,brace=0,contact=0,grip=null}){
+function pose({x,z,h,phase=0,gait=0,hold=0,look=0,sit=0,time=0,mood={},wave=0,slump=0,lift=0,lie=0,ground=0,scratch=0,spread=0,brace=0,contact=0,grip=null,roll=null,arch=0,crane=0,settle=0}){
+  const tip=roll??lie; // how far the whole body is still tipped onto its side
   if(!ready) return;
   face({...mood, Blink_Both:Math.max(mood.Blink_Both||0,1-Math.abs((time%3.7)-3.5)/0.09)});
   rest.forEach((q,b)=>b.quaternion.copy(q)); body.visible=false;
@@ -702,8 +705,12 @@ function pose({x,z,h,phase=0,gait=0,hold=0,look=0,sit=0,time=0,mood={},wave=0,sl
   spin(B.POC_TailBase,right,-0.7*sit); // tail resting up over the seat
   ["TailBase","Tail_01","Tail_02","Tail_03","Tail_04"].forEach((n,i)=>spin(B["POC_"+n],up,Math.sin(time*1.6-i*0.6+phase*0.3)*(0.05+0.03*gait)));
   if(ground>0){ fox.position.y=T.MathUtils.lerp(fox.position.y,(fox.position.y-y0)+y0+REST.sit,ground); }
-  if(lie>0){ fox.rotateZ(lie*1.42); fox.position.y=T.MathUtils.lerp(fox.position.y,REST.lie+lift,lie); fox.updateMatrixWorld(true);
-    const hips=wp(B.Hips); fox.position.x+=(x-hips.x)*lie; fox.position.z+=(z-hips.z)*lie; }
+  // sitting up from her side: the ribs lead, the head comes first and settles last
+  if(arch){ spin(B.Spine,fwd,-arch*0.55); spin(B.Spine1,fwd,-arch*0.45); }
+  if(crane){ spin(B.Neck,fwd,-crane*0.3); spin(B.Head,fwd,-crane*0.28); }
+  if(settle){ spin(B.Spine1,right,-settle*0.14); spin(B.Neck,right,-settle*0.12); spin(B.Head,right,-settle*0.2); }
+  if(tip>0){ fox.rotateZ(tip*1.42); fox.position.y=T.MathUtils.lerp(fox.position.y,REST.lie+lift,tip); fox.updateMatrixWorld(true);
+    const hips=wp(B.Hips); fox.position.x+=(x-hips.x)*tip; fox.position.z+=(z-hips.z)*tip; }
   if(contact>0){ fox.position.y-=lowest()*contact; fox.updateMatrixWorld(true); } // her weight stays on the floor
   if(brace>0&&grip) reach([B.RightForeArm,B.RightArm],B.RightHand,grip,brace); // and a paw pushing or holding on
   fox.updateMatrixWorld(true); r.shadowMap.needsUpdate=true;
@@ -843,7 +850,7 @@ const VOICES={deja:"whisper",think:"whisper",crumple:"whisper",intro:"whisper",s
 // A word between asterisks takes the accent colour.
 function writeCaption(el,text){
   if(el.dataset.line===text) return; el.dataset.line=text;
-  el.dataset.voice=VOICES[Object.keys(VOICES).find((k)=>L[k]===text)]??"toon";
+  el.dataset.voice=L.dream?.includes(text)?"whisper":VOICES[Object.keys(VOICES).find((k)=>L[k]===text)]??"toon"; // the empty room speaks quietly
   const span=(cls,content="")=>{ const s=document.createElement("span"); s.className=cls; s.textContent=content; return s; };
   const art=span("art"); art.setAttribute("aria-hidden","true");
   const step=Math.min(28,650/Math.max(1,text.length)), total=text.replaceAll(" ","").length; let n=0;
@@ -931,7 +938,7 @@ function dissolve(t,outside){
 function draw(){ if(!ready) return; $("#note").hidden=true; if(mode==="tess"){ renderTess(); return; } if(mode!=="cine"&&mode!=="end") $("#relaunch").hidden=$("#autocam").hidden=true; support.visible=mode==="cine"&&now<WEND; if(mode==="film"||mode==="filmEnd"){ renderFilm(P.t); return; } if(mode==="hop"||mode==="board"){ renderHop(); return; } if(mode==="cabin"){ renderCabin(); return; } if(mode==="cine"||mode==="end"||mode==="wait"){ renderCine(Math.min(now,CINE)); if(mode==="wait") $("#nextbtn").hidden=false; } else if(mode==="title"){ P.intro=0; renderExplore(); overlay(L.intro); ring.visible=false; } else renderExplore(); }
 
 // ---------- waking up in the void ----------
-voidScene.add(new T.HemisphereLight(0xaab8ff,0x2a2038,1.7));
+const voidSky=new T.HemisphereLight(0xaab8ff,0x2a2038,1.7); voidScene.add(voidSky);
 const moon=new T.DirectionalLight(0xffe2b0,1.6); moon.position.set(1.5,2.5,2); voidScene.add(moon);
 const leaf=new T.Group(); voidScene.add(leaf); leaf.visible=false;
 { const geo=new T.CircleGeometry(0.85,11), at=geo.attributes.position; for(let i=1;i<at.count;i++){const k=0.82+((i*37)%11)/30; at.setXY(i,at.getX(i)*k,at.getY(i)*k); at.setZ(i,(i%2)*0.07);} geo.computeVertexNormals();
@@ -941,14 +948,15 @@ let inVoid=false;
 function stage(v){ if(v===inVoid) return; inVoid=v; const to=v===5?tess.scene:v===4?dream.scene:v===3?reading.scene:v===2?cabin:v?voidScene:scene; to.add(fox,tailLight,support,...flares); leaf.visible=v===true; if(sheet) sheet.visible=!v; }
 function renderWake(u){
   stage(true); paws.forEach((g)=>g.visible=false); body.visible=false; fox.visible=ready; rocket.visible=false;
-  const lie=1-span(u,5.6,7.6), ground=span(u,5.6,7.6), eyes=1-span(u,2.4,3.3)+span(u,3.8,4)*(1-span(u,4.2,4.5));
+  const k=clamp((u-5)/3.7); // head, paw, ribs, hips, then the weight settles
+  const lie=1-span(k,0.3,0.82), ground=span(k,0.32,0.86), roll=1-span(k,0.2,0.84), bump=(a,b)=>Math.sin(pi*span(k,a,b)), eyes=1-span(u,2.4,3.3)+span(u,3.8,4)*(1-span(u,4.2,4.5));
   // one paw pushes the floor as she props herself up, then she stands on her own
-  const push=span(u,5.5,6.2)*(1-span(u,7.0,7.8)), getting=clamp((u-10)/3.9);
+  const push=span(k,0.04,0.2)*(1-span(k,0.72,0.96)), getting=clamp((u-10)/3.9);
   support.visible=false;
   const look=span(u,14,14.7)-span(u,14.8,15.5)*1.8+span(u,15.7,16.3)*0.8, sleepy=1-span(u,7.8,8.6);
-  rise({x:0,z:0,h:pi,lie,ground,contact:span(u,5.4,5.9),brace:push,grip:V(-0.24,0.04,0.02),look:look+ground*Math.sin(u*1.7)*0.4*(1-sleepy)*(1-span(u,9.6,10.2)),time:u,mood:{Blink_Both:clamp(Math.max(eyes,0*sleepy)),Surprised:0.7*span(u,8.4,9)*(1-span(u,10,10.6)),Thoughtful:0.5*span(u,10,10.6)*(1-span(u,13,13.6)),Curious:span(u,13.6,14.2),Smile:span(u,15.8,16.4)}},getting);
+  rise({x:0,z:0,h:pi,lie,ground,roll,arch:bump(0.08,0.88),crane:bump(0,0.55),settle:bump(0.76,1),contact:span(k,0,0.14),brace:push,grip:V(-0.25,0.035,0.16),look:look+ground*Math.sin(u*1.7)*0.4*(1-sleepy)*(1-span(u,9.6,10.2)),time:u,mood:{Blink_Both:clamp(Math.max(eyes,0*sleepy)),Surprised:0.7*span(u,8.4,9)*(1-span(u,10,10.6)),Thoughtful:0.5*span(u,10,10.6)*(1-span(u,13,13.6)),Curious:span(u,13.6,14.2),Smile:span(u,15.8,16.4)}},getting);
   blinkTail(0,0);
-  const k=clamp(0.95/cam.aspect,1,1.6), c=span(u,0,15); cam.fov=360/pi*Math.atan(Math.tan(42*pi/360)*k);
+  const wide=clamp(0.95/cam.aspect,1,1.6), c=span(u,0,15); cam.fov=360/pi*Math.atan(Math.tan(42*pi/360)*wide);
   cam.position.set(-1.45+0.45*c,0.8+0.2*c,1.75+0.55*c); cam.lookAt(-0.05,0.47,0.08); // three quarters, so her paws on the floor read
   level.visible=false; lpad.group.visible=false; rocket.visible=false;
   circle(u);
@@ -989,7 +997,7 @@ const rocket=new T.Group(); voidScene.add(rocket); rocket.position.set(PAD.x,BAS
 const hullBox=new T.Mesh(new T.BoxGeometry(1.7,RH,1.7)); hullBox.position.set(PAD.x,BASE+RH/2,PAD.z); const nozzle=new T.Object3D(); nozzle.position.set(PAD.x,BASE,PAD.z); nozzle.updateMatrixWorld(true);
 const lpad=createVerticalLaunchPad(hullBox,nozzle); voidScene.add(lpad.group); lpad.group.scale.x=-1; lpad.group.visible=false;
 const lpadY=lpad.group.position.y;
-lpad.group.traverse((o)=>{ const m=o.material; if(m&&m.isMeshStandardMaterial){ m.metalness=0.2; m.color.multiplyScalar(1.7).addScalar(0.035); m.emissive.copy(m.color).multiplyScalar(0.35); } });
+lpad.group.traverse((o)=>{ const m=o.material; if(m&&m.isMeshStandardMaterial){ m.metalness=0.55; m.color.multiplyScalar(1.15).addScalar(0.012); m.emissive.copy(m.color).multiplyScalar(0.07); } });
 // boarding: a warm doorway and an unfolded paper ramp
 const hatch=new T.Group(); rocket.add(hatch);
 { const sh=new T.Shape(); sh.moveTo(-0.34,0); sh.lineTo(-0.34,0.72); sh.absarc(0,0.72,0.34,pi,0,true); sh.lineTo(0.34,0); sh.closePath();
@@ -1000,6 +1008,7 @@ let mixer=null, clips={}, plumes=[], boosting=false;
 function setupRocket(g){
   const m=g.scene; m.scale.setScalar(RS); m.position.y=-0.12*RS; rocket.add(m);
   m.traverse((o)=>{ o.frustumCulled=false; if(o.name==="Plume_Root"||/^Vernier_\d_Plume$/.test(o.name)) plumes.push(o); });
+  dressRocket(T,r,m);
   mixer=new T.AnimationMixer(m); for(const c of g.animations) clips[c.name]=mixer.clipAction(c);
 }
 function engines(boost,t){ // ambient lights always; the flame only when lit
@@ -1068,7 +1077,8 @@ function renderHop(){
     cam.position.set(P.x-fx*back,base+clamp(1.95+1.1*w-(P.pitch+0.12)*1.6,0.45,4.4),P.z-fz*back); cam.lookAt(P.x+fx*0.8,base+0.35+1.2*w,P.z+fz*0.8); }
   else { firstPerson(P.x,P.z,P.h,P.pitch,P.y,0,0); if(scratching>0){ const g=paws[1]; g.position.lerp(V(0.2,0.14+Math.sin(P.t*24)*0.012,-0.42),scratching); g.rotation.set(0.2,0,0.5); } }
   carryMemory(P.x,P.y,P.z,P.first?P.h:P.face,P.t);
-  cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(voidScene,cam); clearMem();
+  voidSky.intensity=0.75; moon.intensity=0.95; // the yard is dim, so the ship's lamps lead
+  cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(voidScene,cam); clearMem(); voidSky.intensity=1.7; moon.intensity=1.6;
   const nearPad=P.on&&P.on.pad; overlay(nearPad?L.turn:L.blocks,0,0,false,nearPad?1:1-span(P.t,9,10)); $("#hint").hidden=false; $("#hint").textContent=L.hopHint;
 }
 // The launch is night, a countdown, the Earth falling away, then nebulae: no confetti, no smiles.
@@ -1084,19 +1094,51 @@ const nightStars=new T.Points(night,new T.PointsMaterial({color:0x9fb0d8,size:1.
 const earth=new T.Group(); space.add(earth);
 const earthUniforms={sun:{value:V(-0.82,0.34,0.46).normalize()},turn:{value:0}};
 const earthVertex=`varying vec3 p; varying vec3 n; varying vec3 v; void main(){p=position;n=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);v=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`;
-earth.add(new T.Mesh(new T.SphereGeometry(1,96,64),new T.ShaderMaterial({uniforms:earthUniforms,vertexShader:earthVertex,fragmentShader:`uniform vec3 sun; uniform float turn; varying vec3 p; varying vec3 n; varying vec3 v;
+// real coastlines (Natural Earth); clouds, seas, snow and city lights are drawn here
+const landMap=new T.TextureLoader().load(landData,()=>{ if(mode==="cine"&&paused) draw(); });
+landMap.generateMipmaps=false; landMap.minFilter=T.LinearFilter; landMap.wrapS=T.RepeatWrapping;
+earthUniforms.map={value:landMap}; earthUniforms.tip={value:0.2};
+earth.add(new T.Mesh(new T.SphereGeometry(1,128,96),new T.ShaderMaterial({uniforms:earthUniforms,vertexShader:earthVertex,fragmentShader:`uniform vec3 sun; uniform float turn; uniform float tip; uniform sampler2D map; varying vec3 p; varying vec3 n; varying vec3 v;
  float h(vec3 q){return fract(sin(dot(q,vec3(12.99,78.23,37.71)))*43758.5453);}
  float noise(vec3 q){vec3 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
   return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
  float fbm(vec3 q){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*noise(q);q*=2.03;a*=.5;}return s;}
- void main(){float c=cos(turn),s=sin(turn); vec3 q=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);
-  float land=smoothstep(.50,.54,fbm(q*2.3+4.)), cloud=smoothstep(.48,.74,fbm(q*3.7+vec3(9.,2.,5.)));
-  float day=smoothstep(-.12,.45,dot(n,sun));
-  vec3 ground=mix(vec3(.012,.045,.12),mix(vec3(.035,.085,.045),vec3(.16,.12,.07),fbm(q*9.)),land);
-  vec3 col=mix(ground,vec3(.55,.6,.68),cloud*.75)*(.05+1.05*day);
-  float city=land*smoothstep(.62,.76,fbm(q*22.))*(1.-cloud);
-  col+=vec3(1.,.66,.28)*city*(1.-day)*.9;
-  col+=vec3(.12,.34,.85)*pow(1.-max(dot(n,v),0.),3.)*(.2+day);
+ void main(){
+  vec3 a=vec3(p.x, cos(tip)*p.y-sin(tip)*p.z, sin(tip)*p.y+cos(tip)*p.z);
+  float c=cos(turn),s=sin(turn); vec3 q=normalize(vec3(c*a.x+s*a.z,a.y,c*a.z-s*a.x));
+  float lat=asin(clamp(q.y,-1.,1.)), lon=atan(q.x,q.z)-1.55;
+  vec2 uv=vec2(fract(lon/6.2831853+.5), lat/3.14159265+.5);
+  vec2 jag=(vec2(fbm(q*40.),fbm(q*40.+7.))-.48)*.004; // coasts keep their grain up close
+  vec3 m=texture2D(map,uv+jag).rgb;
+  float land=smoothstep(.35,.65,m.r);
+  float near=(texture2D(map,uv+vec2(.004,0.)).r+texture2D(map,uv-vec2(.004,0.)).r+texture2D(map,uv+vec2(0.,.007)).r+texture2D(map,uv-vec2(0.,.007)).r)*.25;
+  float fine=fbm(q*26.), broad=fbm(q*7.);
+  vec3 soil=mix(vec3(.050,.085,.030),vec3(.150,.125,.060),smoothstep(.38,.66,broad+fine*.25-.12));
+  soil=mix(soil,vec3(.014,.055,.018),m.b*(.65+.35*fine));                    // forests
+  soil=mix(soil,mix(vec3(.36,.22,.095),vec3(.50,.37,.18),fine),clamp(m.g*1.15,0.,1.)); // deserts
+  soil=mix(soil,vec3(.11,.085,.06),smoothstep(.56,.72,fbm(q*14.+3.))*.6);     // uplands
+  float ice=smoothstep(1.08,1.22,abs(lat)+(fine-.5)*.35);
+  soil=mix(soil,vec3(.72,.76,.80),ice)*(.75+.5*fine);
+  vec3 sea=mix(vec3(.004,.020,.066),vec3(.010,.052,.115),fbm(q*5.));
+  sea=mix(sea,vec3(.020,.120,.150),smoothstep(.02,.4,near)*(1.-land));       // shelves
+  sea=mix(sea,vec3(.62,.67,.72),ice*smoothstep(1.2,1.32,abs(lat)));
+  vec3 warp=vec3(fbm(q*3.1),fbm(q*3.1+11.),fbm(q*3.1+23.));
+  float belt=.75+.35*cos(lat*6.)+.2*smoothstep(.6,1.1,abs(lat));
+  float cloud=smoothstep(.50,.80,fbm(q*4.+warp*2.6)*belt)*(.55+.45*fbm(q*17.+warp));
+  vec3 sunLocal=normalize(sun);
+  float sunny=dot(n,sunLocal), day=smoothstep(-.14,.34,sunny);
+  vec3 col=mix(sea,soil,land)*(.035+1.35*max(sunny,0.)+.12*day);
+  float shadow=smoothstep(.50,.80,fbm((q+vec3(.014,.008,-.012))*4.+warp*2.6)*belt);
+  col*=1.-.35*shadow*day*(1.-cloud);
+  vec3 r=reflect(-sunLocal,n); float glint=pow(max(dot(r,v),0.),90.)*.9+pow(max(dot(r,v),0.),12.)*.12;
+  col+=vec3(1.,.86,.62)*glint*(1.-land)*day*(1.-cloud);
+  col=mix(col,vec3(.82,.84,.87)*(.04+.98*max(sunny,0.)+.1*day),clamp(cloud*.95,0.,1.));
+  float dusk=(1.-smoothstep(.0,.3,abs(sunny)))*.5; col+=vec3(.35,.11,.03)*dusk*(cloud*.8+.12);
+  float towns=smoothstep(.60,.78,fbm(q*48.))*smoothstep(.45,.62,fbm(q*11.+5.))+smoothstep(.62,.80,fbm(q*90.))*smoothstep(.05,.5,near)*(1.-near);
+  col+=vec3(1.,.66,.26)*towns*land*(1.-m.g*.8)*(1.-ice)*(1.-day)*(1.-cloud*.85)*1.5;
+  float limb=1.-max(dot(n,v),0.);
+  col=mix(col,vec3(.16,.40,.85)*(.08+day),pow(limb,2.2)*.62);
+  col+=vec3(.10,.30,.80)*pow(limb,5.)*(.15+day);
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
  }`})));
@@ -1114,7 +1156,49 @@ function lookAround(u){
   spaceCam.position.sub(pivot).applyQuaternion(orbitQ).add(pivot); spaceCam.quaternion.premultiply(orbitQ);
 }
 let wasAboard=false;
+// Two places in the voyage where nothing hurries: the whole Earth, seen from outside or
+// from her seat, and then a while of play in the Recreation Deck.
+const PLAY=17, ORBIT_HOLD=ORBIT+9, PLAY_AT=LEAVE-0.2;
+const stay={inside:false,orbit:false,holdAt:ORBIT_HOLD,linger:0,play:-1,idle:0,played:false,kicks:0,kickAt:-9,back:-9};
+function stayReset(){ Object.assign(stay,{inside:false,orbit:false,holdAt:ORBIT_HOLD,linger:0,play:-1,idle:0,played:false,kicks:0,kickAt:-9,back:-9}); $("#peek").hidden=$("#onward").hidden=true; }
+const inOrbit=()=>mode==="cine"&&stay.play<0&&now-WEND>=ORBIT+0.8&&now-WEND<PLAY_AT;
+function voyageButtons(){
+  $("#peek").hidden=!inOrbit(); $("#peek").textContent=stay.inside?L.peekOut:L.peekIn;
+  $("#onward").hidden=!(stay.play>=0||(inOrbit()&&stay.orbit)); $("#onward").textContent=L.onward+" ▶";
+}
+function redrawStill(){ if(paused) draw(); else renderCine(Math.min(now,CINE)); }
+function peek(){
+  if(!inOrbit()||paused) return;
+  stay.inside=!stay.inside; look.yaw=look.pitch=0;
+  if(!stay.orbit){ stay.orbit=true; stay.holdAt=Math.min(PLAY_AT-0.3,Math.max(ORBIT_HOLD,now-WEND)); }
+  sfx("ting"); redrawStill();
+}
+function nudge(){ if(stay.play<0||paused) return; stay.idle=0; if(clock-stay.kickAt<1.8) return; stay.kickAt=clock; stay.kicks++; sfx("blip"); }
+function onward(){
+  if(stay.play>=0){ stay.play=-1; stay.played=true; stay.back=clock; }
+  else { stay.orbit=false; stay.inside=false; }
+  look.yaw=look.pitch=0; if(paused){ paused=false; setPlay("pause"); ac?.resume(); } redrawStill();
+}
+function playScene(){
+  const t=stay.play, lap=t%PLAY, k=(clock-stay.kickAt)/1.8;
+  look.yaw=look.pitch=0; fox.visible=ready; rocket.visible=false; fox.scale.setScalar(1);
+  driftScene(lap,k>=0&&k<1?{kind:stay.kicks%3,k}:null); clearMem();
+  $("#count").hidden=$("#alt").hidden=$("#relaunch").hidden=$("#autocam").hidden=$("#hint").hidden=true;
+  $("#black").style.opacity=Math.max(1-span(lap,0,0.6),span(lap,PLAY-0.5,PLAY));
+  overlay(L.playHint,0,0,false,line(t,1,6)); voyageButtons();
+}
+function orbitInside(u){ // the same moment, from her seat
+  stage(3); useRig("flight"); strapIn(); reading.globe(cam.aspect<1); $("#note").hidden=true; fox.visible=ready; fox.scale.setScalar(1);
+  const t=u+stay.linger-ORBIT;
+  const hips=seated(t,pi+1.12,{lookUp:1,turn:-0.08,mood:{Smile:0.6,Curious:0.25+0.25*Math.sin(t*0.4)}});
+  const gaze=V(Math.cos(pi+1.12),0,-Math.sin(pi+1.12)); spin(B.Neck,gaze,0.12); spin(B.Head,gaze,0.2);
+  const tall=cam.aspect<1; lens(36);
+  cam.position.set(tall?0.34:0.72,tall?1.4:1.2,tall?2.75:3.0);
+  turnHead(V(tall?0.4:0.74,tall?1.36:hips.y+0.5,0),36);
+  cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(reading.scene,cam);
+}
 function renderLaunch(u){
+  if(stay.play>=0){ showTries(false); $("main").classList.add("launch"); playScene(); return; }
   showTries(false); $("main").classList.add("launch"); stage(true); useRig("suit"); paws.forEach((g)=>g.visible=false); body.visible=false; fox.visible=false; ring.visible=false;
   space.add(rocket,lpad.group); hatch.visible=u<2; rocket.visible=true; lpad.group.visible=u<FLY;
   const k=clamp(0.95/cam.aspect,1,1.7), lens=(f)=>360/pi*Math.atan(Math.tan(f*pi/360)*k);
@@ -1129,7 +1213,7 @@ function renderLaunch(u){
   else { engines(u<DOT,u); spaceCam.fov=lens(u<CABIN?48:46); }
   const dreaming=u>=GATE&&u<WRITE;
   if(!dreaming) cam.up.set(0,1,0);
-  ascent.update(u,spaceCam,reduced,lift);
+  ascent.update(u,spaceCam,reduced,lift,stay.linger);
   lookAround(u);
   $("#relaunch").hidden=u<FLY;
   spaceCam.updateProjectionMatrix();
@@ -1138,7 +1222,7 @@ function renderLaunch(u){
   const memory=sampleMemoryFlight(u), alt=ascent.altitude(u), aboard=u>=CABIN&&u<ORBIT;
   if(!aboard&&wasAboard) look.yaw=look.pitch=0; // back outside, the composed view returns
   wasAboard=aboard;
-  if(dreaming) renderDream(u-GATE); else if(aboard) ascentCabin(u,alt.km); else if(memory.interior) cabinView(u,true,memory); else if(u<WRITE) r.render(space,spaceCam); clearMem();
+  if(dreaming) renderDream(u-GATE); else if(stay.inside&&u>=ORBIT&&u<PLAY_AT) orbitInside(u); else if(aboard) ascentCabin(u,alt.km); else if(memory.interior) cabinView(u,true,memory); else if(u<WRITE) r.render(space,spaceCam); clearMem();
   const n=$("#count"), sec=Math.floor(u-3.4); n.hidden=!(sec>=0&&sec<6); if(!n.hidden) n.textContent=5-sec;
   const seen=u>DOT+3&&u<GATE-0.5, tag=$("#alt"); tag.hidden=memory.interior||(!alt&&!seen&&passing===null); tag.classList.toggle("panel",!!alt||passing!==null);
   if(alt){ const km=alt.km<10?alt.km.toLocaleString(lang,{minimumFractionDigits:1,maximumFractionDigits:1}):Math.round(alt.km).toLocaleString(lang); tag.textContent=L.layers[alt.layer]+"\n"+L.altitude+"  "+km+" km"; }
@@ -1146,11 +1230,12 @@ function renderLaunch(u){
   else if(seen) tag.textContent=L.voyager;
   $("#black").style.opacity=Math.max(1-span(u,0,1.4),span(u,FLY-0.7,FLY)*(1-span(u,FLY,FLY+1)),span(u,CABIN-0.6,CABIN)*(1-span(u,CABIN,CABIN+0.8)),span(u,ORBIT-0.6,ORBIT)*(1-span(u,ORBIT,ORBIT+0.9)),
     span(u,SATURN_AT-0.9,SATURN_AT)*(1-span(u,SATURN_AT,SATURN_AT+1.2)),span(u,DOT-1.2,DOT)*(1-span(u,DOT,DOT+1.6)),span(u,GATE-0.7,GATE)*(1-span(u,GATE,GATE+0.6)),span(u,GATE+DREAM.hall-0.5,GATE+DREAM.hall)*(1-span(u,GATE+DREAM.hall,GATE+DREAM.hall+0.9)),span(u,WRITE-1.4,WRITE),memory.blackout);
-  writing(u);
+  writing(u); voyageButtons();
+  if(u>=ORBIT&&clock-stay.back<0.8) $("#black").style.opacity=1-(clock-stay.back)/0.8;
   $("#nextbtn").hidden=mode!=="end"; $("#hint").hidden=!(aboard&&u<CABIN+5.5); $("#hint").textContent=L.lookHint;
   let cap="", a=0;
   for(const [x0,x1,key_] of [[0.8,3.2,"window"],[ORBIT+2,ORBIT+8,"orbit"],[58,63,"journey"],[DOT+2,GATE-0.3,"dot"],[DONE-2,999,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
-  [[5,10],[14.5,18.5],[19.5,24.8],[26,30.8],[33.5,37.5]].forEach(([x0,x1],i)=>{ const v=line(u,GATE+x0,GATE+x1); if(v){cap=L.dream[i];a=v;} });
+  [[10,15],[19.5,23.5],[24.5,29.8],[31,35.8],[38.5,42.5]].forEach(([x0,x1],i)=>{ const v=line(u,GATE+x0,GATE+x1); if(v){cap=L.dream[i];a=v;} });
   overlay(cap,0,0,false,a);
 }
 // ---------- the tesseract: every room there could be, and the few she picks ----------
@@ -1205,7 +1290,7 @@ function renderDream(d){
   if(fox.visible){
     const hall=d>=DREAM.hall, turned=span(d,DREAM.butterflies+2,DREAM.butterflies+3.5);
     pose({x:her.x,z:her.z,h:pi+(hall?-0.35*turned*(1-span(d,DREAM.fish,DREAM.fish+1)):0),time:d,lift:her.y,sit:her.sit,spread:her.spread,
-      mood:hall?{Smile:0.35+0.6*turned,Blink_Both:span(d,DREAM.hall+1.5,DREAM.hall+2.2)*(1-span(d,DREAM.tails+0.2,DREAM.tails+0.8))}:{Surprised:span(d,3.3,4)*(1-span(d,6,7)),Smile:span(d,8,9)}});
+      mood:hall?{Smile:0.35+0.6*turned,Blink_Both:span(d,DREAM.hall+1.5,DREAM.hall+2.2)*(1-span(d,DREAM.tails+0.2,DREAM.tails+0.8))}:{Surprised:span(d,DREAM.tunnel+0.4,DREAM.tunnel+1)*(1-span(d,DREAM.signs+1,DREAM.signs+2)),Smile:span(d,DREAM.signs+3,DREAM.signs+4)}});
     if(her.sit>0){ const chest=V(her.x,her.y+0.5,her.z+0.24); // paws together
       reach([B.LeftForeArm,B.LeftArm],B.LeftHand,chest.clone().add(V(0.05,0,0)),her.sit*(1-turned*0.8));
       reach([B.RightForeArm,B.RightArm],B.RightHand,chest.clone().add(V(-0.05,0,0)),her.sit*(1-turned*0.8)); }
@@ -1215,7 +1300,7 @@ function renderDream(d){
   }
   r.render(dream.scene,cam);
 }
-function leaveLaunch(){ $("#doors").hidden=true; cam.up.set(0,1,0); look.yaw=look.pitch=0; look.id=null; $("#autocam").hidden=true; $("#relaunch").hidden=true; ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
+function leaveLaunch(){ stayReset(); $("#doors").hidden=true; cam.up.set(0,1,0); look.yaw=look.pitch=0; look.id=null; $("#autocam").hidden=true; $("#relaunch").hidden=true; ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
 // Her handwriting closes the story, stroke by stroke in the order it was written.
 // Each pixel stores when the pen reached it (red), its ink (green) and its colour (blue).
 const pen=(()=>{
@@ -1383,7 +1468,8 @@ function ascentCabin(u,km){
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(reading.scene,cam);
 }
 const along=(t,keys)=>{ let i=1; while(i<keys.length-1&&t>keys[i][0]) i++; const [a,p]=keys[i-1],[b,q]=keys[i], k=span(t,a,b); return p.map((v,n)=>v+(q[n]-v)*k); };
-function driftScene(t){
+function driftScene(t,push=null){ // push: a nudge from the viewer, {kind, k: 0..1}
+  const turned=push?push.k*push.k*(3-2*push.k)*pi*2:0, bounce=push?Math.sin(pi*push.k):0;
   stage(2); useRig("flight"); magic.update(-1,0,0); bust.visible=false; memoryBird.visible=false;
   const at=along(t,[[0,[-0.8,0.32,-0.9]],[1.3,[-0.72,0.38,-0.9]],[1.8,[-0.98,0.3,-1.05]],[3.3,[0.18,0.62,-0.95]],[5.4,[0.42,0.42,-0.8]],[7.5,[0.06,0.3,-0.8]],[9,[-0.22,0.38,-0.8]],[11.3,[-0.34,0.5,-0.75]],[12.8,[0.06,0.64,-0.85]],[14.4,[0.3,0.38,-0.75]],[17,[0.02,0.32,-0.25]]]);
   const paw=along(t,[[0,[0]],[1,[1]],[1.5,[0]],[2.4,[0]],[3.1,[1]],[3.9,[0]]])[0];
@@ -1391,21 +1477,22 @@ function driftScene(t){
   const flip=reduced?0:-span(t,11.5,14.2)*pi*2; // a slow backflip, ball and all
   const grab=span(t,7.9,9)*(1-span(t,14.4,14.9)), wave=span(t,15,15.6);
   const oops=span(t,3.3,3.6)*(1-span(t,4.1,4.4)), laugh=span(t,4.3,4.8), hug=span(t,9,9.4)*(1-span(t,10.8,11.3));
-  pose({x:at[0],z:at[2],h:pi+0.45-span(t,4.4,6)*0.4,time:t*1.3,lift:at[1],spread:0.55*span(t,1.7,2.3),mood:{Surprised:oops,Smile:Math.max(laugh,span(t,0,0.8)*0.4),Blink_Both:Math.max(laugh*(1-span(t,5.4,5.9))*0.7,hug*0.85,span(t,16,16.3)*(1-span(t,16.5,16.8)))}});
+  pose({x:at[0],z:at[2],h:pi+0.45-span(t,4.4,6)*0.4+(push?.kind===0?turned:0),time:t*1.3,lift:at[1]+bounce*0.22,spread:Math.max(bounce,0.55*span(t,1.7,2.3)),mood:{Surprised:oops,Smile:Math.max(laugh,bounce,span(t,0,0.8)*0.4),Blink_Both:Math.max(laugh*(1-span(t,5.4,5.9))*0.7,hug*0.85,span(t,16,16.3)*(1-span(t,16.5,16.8)))}});
   const centre=V(at[0],at[1]+0.48,at[2]), held=V(at[0],at[1]+0.5+(reduced?0:Math.sin(t*3)*0.012),at[2]+0.38);
   if(paw>0) reach([B.LeftForeArm,B.LeftArm],B.LeftHand,V(...along(t,[[0,[-0.32,1.0,-0.9]],[1.05,[-0.32,1.0,-0.9]],[3.3,[0.55,1.22,-0.95]]])),paw*0.92);
   if(grab>0){ reach([B.LeftForeArm,B.LeftArm],B.LeftHand,held.clone().add(V(0.12,0,-0.03)),grab*0.95); reach([B.RightForeArm,B.RightArm],B.RightHand,held.clone().add(V(-0.12,0,-0.03)),grab*0.95); }
   if(wave>0) reach([B.RightForeArm,B.RightArm],B.RightHand,wp(B.RightArm).add(V(-0.24+(reduced?0:Math.sin(t*10)*0.08),0.24,0.14)),wave);
   const kick=reduced?0:Math.sin(t*5.2)*0.22*span(t,1.8,2.4)*(1-0.7*hug);
   const axis=V(Math.cos(pi+0.45),0,-Math.sin(pi+0.45)); spin(B.LeftUpLeg,axis,kick); spin(B.RightUpLeg,axis,-kick);
-  const q=new T.Quaternion().setFromAxisAngle(V(1,0,0),flip).multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),roll));
+  const q=new T.Quaternion().setFromAxisAngle(V(1,0,0),flip-(push?.kind===1?turned:0)).multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),roll+(push?.kind===2?turned:0)));
   fox.position.sub(centre).applyQuaternion(q).add(centre); fox.quaternion.premultiply(q); fox.updateMatrixWorld(true);
   // the ball: tapped away, back off the far wall, hugged, then sent once round her
   let ball=V(...along(t,[[0,[-0.32,1.0,-0.9]],[1.05,[-0.32,1.0,-0.9]],[3.3,[0.55,1.22,-0.95]],[5.4,[0.95,1.4,-1.2]],[6.6,[1.08,1.3,-1.45]],[7.9,[0.55,1.15,-1.0]]]));
   const mine=held.clone().sub(centre).applyQuaternion(q).add(centre);
   ball.lerp(mine,span(t,7.9,9));
   if(t>14.5){ const a=span(t,14.5,16.8)*pi*2; ball.lerp(centre.clone().add(V(Math.sin(a)*0.6,0.06+Math.sin(a*0.5)*0.42,Math.cos(a)*0.42)),span(t,14.5,15)); }
-  blush(Math.max(laugh*0.9,hug)); blinkTail(0.2*laugh,t);
+  ball.add(V(bounce*0.5*(push?.kind===2?-1:1),bounce*0.3,0));
+  blush(Math.max(laugh*0.9,hug,bounce)); blinkTail(0.2*laugh+0.5*bounce,t);
   paintWindow(t,false); deck.setReady(false); deck.update(t,{held:ball});
   lens(46); cam.position.set(at[0]*0.18,1.12,1.75-span(t,3.2,7.5)*0.2); cam.lookAt(at[0]*0.3+0.1,0.98,-1.0);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(cabin,cam);
@@ -1596,7 +1683,7 @@ function hopStep(dt){
   if(P.on&&P.on.pad&&!leap&&Math.hypot(P.x-FOOT.x,P.z-FOOT.z)<0.55) startBoard();
 }
 function landed(s){ const i=surfaces.indexOf(s); P.floor=s.y; if(i>P.at){ P.at=i; } if(s.m) s.vel+=1.3; sfx("land"); if(s.i!==undefined) sfx("note"+(s.i%7)); }
-function startLaunch(){ $("#doors").hidden=true; look.yaw=look.pitch=0; wasAboard=false; for(let i=0;i<celestial.count;i++) setTimeout(()=>celestial.canvas(i),600+i*900); document.exitPointerLock?.(); mode="cine"; now=WEND+0.001; fired=0; while(fired<events.length&&events[fired][0]<=now) fired++; keys.clear(); leap=null; yay(false); $("main").dataset.mode="cine"; $("main").classList.add("launch"); $("#nextbtn").hidden=true; }
+function startLaunch(){ stayReset(); $("#doors").hidden=true; look.yaw=look.pitch=0; wasAboard=false; for(let i=0;i<celestial.count;i++) setTimeout(()=>celestial.canvas(i),600+i*900); document.exitPointerLock?.(); mode="cine"; now=WEND+0.001; fired=0; while(fired<events.length&&events[fired][0]<=now) fired++; keys.clear(); leap=null; yay(false); $("main").dataset.mode="cine"; $("main").classList.add("launch"); $("#nextbtn").hidden=true; }
 function startCine(){ document.exitPointerLock?.(); pend.x=pend.y=0; yay(false); say(); edge=0; waveT=-1; from={...P}; mode="cine"; now=0; fired=0; keys.clear(); $("main").dataset.mode="cine"; setPlay("pause"); }
 function jump(){ if(paused) return; if(mode==="hop"){ if(!P.on||leap) return; P.vy=2.65; P.on=null; scratchT=-1; sfx("hop"); return; } if(mode!=="explore"||P.intro<1||P.y>0) return; P.vy=2.2; P.y=0.001; sfx("hop"); }
 
@@ -1669,7 +1756,7 @@ const speak=(t,kind,text)=>events.push([t,()=>{ sfx(kind); if(text) yay(text); }
 speak(4.6,"nng","nngh..."); speak(9.1,"heh","hã?!"); speak(14.7,"uuh"); speak(WAKE+8.7,"heh","hã?");
 events.push([WEND+9,()=>sfx("paper")]);
 events.push([WEND+WRITE+0.4,()=>sfx("paper")]);
-for(const [at,name] of [[0.4,"zap"],[2.6,"go"],[DREAM.hall,"ting"],[DREAM.tails,"ting"],[DREAM.tails+1.1,"ting"],[DREAM.tails+2.2,"ting"],[DREAM.tails+3.3,"ting"],[DREAM.tails+4.4,"ting"],[DREAM.butterflies,"paper"],[DREAM.butterflies+2,"blip"],[DREAM.fish+2.8,"go"],[DREAM.turn,"box"]]) events.push([WEND+GATE+at,()=>sfx(name)]);
+for(const [at,name] of [[0.4,"zap"],[DREAM.tunnel-0.5,"go"],[DREAM.signs,"ting"],[DREAM.hall,"ting"],[DREAM.tails,"ting"],[DREAM.tails+1.1,"ting"],[DREAM.tails+2.2,"ting"],[DREAM.tails+3.3,"ting"],[DREAM.tails+4.4,"ting"],[DREAM.butterflies,"paper"],[DREAM.butterflies+2,"blip"],[DREAM.fish+2.8,"go"],[DREAM.turn,"box"]]) events.push([WEND+GATE+at,()=>sfx(name)]);
 for(let i=0;i<5;i++) events.push([WEND+3.4+i,()=>clip(5-i)]);
 events.push([WEND+8.4,()=>{clip(0); clip("engine",0.5); noise(3,240,.5,.7);}]);
 for(let i=0;i<5;i++) events.push([MEM_START+i*MEM_STEP,()=>noise(.25,900+i*300,8,.35)]);
@@ -1737,7 +1824,11 @@ function tick(ts){ const dt=Math.min(0.1,(ts-last)/1000||0); last=ts; requestAni
   if(mode==="tess"){ tessStep(dt); return; }
   if(mode==="cabin"){ if(cabinStep(dt)) renderCabin(); return; }
   if(mode==="explore"){ walkStep(dt); if(mode==="explore") renderExplore(); return; }
-  const before=now; now+=dt; if(before<WEND&&now>=WEND){ now=WEND; yay(false); startHop(); return; } while(fired<events.length&&events[fired][0]<=now) events[fired++][1]();
+  if(stay.play>=0){ stay.play+=dt; stay.idle+=dt; if(stay.kicks?stay.idle>30:stay.play>=PLAY) onward(); else renderCine(Math.min(now,CINE)); return; }
+  const before=now; now+=dt;
+  if(stay.orbit&&now-WEND>stay.holdAt){ stay.linger+=dt; now=Math.max(before,WEND+stay.holdAt); } // she stays until asked to go on
+  if(!stay.played&&before<WEND+PLAY_AT&&now>=WEND+PLAY_AT){ now=WEND+PLAY_AT; Object.assign(stay,{play:0,idle:0,kicks:0,inside:false}); }
+  if(before<WEND&&now>=WEND){ now=WEND; yay(false); startHop(); return; } while(fired<events.length&&events[fired][0]<=now) events[fired++][1]();
   renderCine(Math.min(now,CINE)); $("#bar").style.width=(100*Math.min(now,CINE)/CINE)+"%";
   if(now>=CINE){mode="end";setPlay("replay"); $("#nextbtn").textContent=L.next+" ▶"; $("#nextbtn").hidden=false;}
 }
@@ -1811,6 +1902,11 @@ const viewable=()=>flying()||aboardShip()||(mode==="tess"&&tessPick===null);
 vp.addEventListener("pointerdown",(e)=>{ if(viewable()&&e.target.tagName!=="BUTTON"){ look.id=e.pointerId; look.x=e.clientX; look.y=e.clientY; vp.setPointerCapture(e.pointerId); } });
 vp.addEventListener("pointermove",(e)=>{ if(!viewable()) return; if(document.pointerLockElement===vp) turnView(e.movementX,e.movementY); else if(look.id===e.pointerId){ turnView(e.clientX-look.x,e.clientY-look.y); look.x=e.clientX; look.y=e.clientY; } else if(e.pointerType==="mouse"&&!e.buttons&&e.target.tagName!=="BUTTON"&&aboardShip()) turnView(clamp(e.movementX,-40,40),clamp(e.movementY,-40,40)); });
 for(const n of ["pointerup","pointercancel"]) vp.addEventListener(n,(e)=>{ if(look.id===e.pointerId) look.id=null; });
+// a click (not a drag) turns the orbit view inside out, or nudges her while she plays
+let tapAt=null;
+vp.addEventListener("pointerdown",(e)=>{ tapAt=e.button===0&&e.target.tagName!=="BUTTON"?[e.clientX,e.clientY]:null; });
+vp.addEventListener("pointerup",(e)=>{ const a=tapAt; tapAt=null; if(!a||mode!=="cine"||Math.hypot(e.clientX-a[0],e.clientY-a[1])>=8) return; if(stay.play>=0) nudge(); else peek(); });
+$("#peek").addEventListener("click",()=>{ if(stay.play<0) peek(); }); $("#onward").addEventListener("click",onward);
 addEventListener("keydown",(e)=>{ const d={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,-24],ArrowDown:[0,24]}[e.code]; if(d&&viewable()){ e.preventDefault(); turnView(...d); } });
 $("#relaunch").addEventListener("click",()=>{ audio(); paused=false; setPlay("pause"); look.yaw=look.pitch=0; startLaunch(); });
 $("#autocam").addEventListener("click",()=>{ look.yaw=look.pitch=0; if(paused||mode==="filmEnd"||mode==="end") draw(); });
@@ -1825,6 +1921,8 @@ window.seek=(t)=>{mode="cine";$("#nextbtn").hidden=true;now=t;from={x:0,z:0.2,h:
 window.explore=(o)=>{mode="explore";Object.assign(P,{intro:1},o);$("main").dataset.mode="explore";draw();};
 window.hop=(o)=>{startHop(); if(o) Object.assign(P,o); if(o&&o.at!==undefined){const k=surfaces[o.at]; Object.assign(P,{x:k.x,z:k.z,y:k.y,floor:k.y,on:k});} draw();};
 window.cabinTest=(o)=>{enterCabin(); if(o) Object.assign(P,o); if(o&&o.suited){suited=true; suitT=o.suitT??9; P.face=P.h+pi+(o.turn||0); caught=!!o.caught;} draw();};
+window.playTest=(t,k)=>{startLaunch(); now=WEND+PLAY_AT; while(fired<events.length&&events[fired][0]<=now) fired++; stay.play=t; if(k!==undefined){ stay.kicks=1; stay.kickAt=clock-k*1.8; } draw();};
+window.orbitTest=(u)=>{window.launchSeek(u); stay.inside=true; draw();};
 window.launchSeek=(u)=>{startLaunch(); now=WEND+u; while(fired<events.length&&events[fired][0]<=now) fired++; draw();};
 window.state=()=>({h:+P.h.toFixed(2),pitch:+P.pitch.toFixed(2),waveT:+waveT.toFixed(2),cool:+cool.toFixed(1),mode,x:+P.x.toFixed(2),z:+P.z.toFixed(2),y:+P.y.toFixed(2),now:+now.toFixed(1),lang,ready,suited,at:P.at,face:+(P.face||0).toFixed(2)});
 // the launch is composed for 16:9: landscape screens get side bars, portrait screens stay full

@@ -1,0 +1,2 @@
+land.webp: land outlines from Natural Earth (public domain), taken from the world-atlas 2.0.2 package (ISC).
+Red: land. Green: arid regions. Blue: forests (both painted by hand, approximate).
