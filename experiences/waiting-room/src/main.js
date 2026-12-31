@@ -857,7 +857,7 @@ function dissolve(t,outside){
   hidden.forEach((o)=>o.visible=false); scene.background=null; fox.visible=ready; r.autoClear=false; r.clearDepth(); r.render(scene,cam);
   r.autoClear=true; scene.background=bg; hidden.forEach((o)=>o.visible=true); island.visible=false;
 }
-function draw(){ if(!ready) return; if(mode!=="cine"&&mode!=="end") $("#relaunch").hidden=$("#autocam").hidden=true; support.visible=mode==="cine"&&now<WEND; if(mode==="film"||mode==="filmEnd"){ renderFilm(P.t); return; } if(mode==="hop"||mode==="board"){ renderHop(); return; } if(mode==="cabin"){ renderCabin(); return; } if(mode==="cine"||mode==="end"||mode==="wait"){ renderCine(Math.min(now,CINE)); if(mode==="wait") $("#nextbtn").hidden=false; } else if(mode==="title"){ P.intro=0; renderExplore(); overlay(L.intro); ring.visible=false; } else renderExplore(); }
+function draw(){ if(!ready) return; $("#note").hidden=true; if(mode!=="cine"&&mode!=="end") $("#relaunch").hidden=$("#autocam").hidden=true; support.visible=mode==="cine"&&now<WEND; if(mode==="film"||mode==="filmEnd"){ renderFilm(P.t); return; } if(mode==="hop"||mode==="board"){ renderHop(); return; } if(mode==="cabin"){ renderCabin(); return; } if(mode==="cine"||mode==="end"||mode==="wait"){ renderCine(Math.min(now,CINE)); if(mode==="wait") $("#nextbtn").hidden=false; } else if(mode==="title"){ P.intro=0; renderExplore(); overlay(L.intro); ring.visible=false; } else renderExplore(); }
 
 // ---------- waking up in the void ----------
 voidScene.add(new T.HemisphereLight(0xaab8ff,0x2a2038,1.7));
@@ -1136,7 +1136,7 @@ const pen=(()=>{
     a.rotate(turn);
     a.drawImage(glove,-(nib[0]+40)*s,-(nib[1]+40)*s,glove.width*s,glove.height*s);
   }
-  return {paint,move};
+  return {paint,move,canvas};
 })();
 function writing(u){
   const el=$("#letters"); el.hidden=u<WRITE; if(el.hidden) return;
@@ -1153,6 +1153,25 @@ const FILM={read:8, end:15.5};
 const FACING=pi+0.62; // turned toward the window
 const lens=(deg)=>{ cam.fov=360/pi*Math.atan(Math.tan(deg*pi/360)*clamp(1.15/cam.aspect,1,2.1)); };
 const blush=(v)=>faces.forEach((m)=>{ const i=m.morphTargetDictionary.Blush; if(i!==undefined) m.morphTargetInfluences[i]=v; });
+// While she reads, the same pen writes a note in the margin. The book is too small to
+// read on a phone, so a close-up of the page floats above it.
+const note=(()=>{
+  const card=$("#note"), c=card.getContext("2d");
+  card.width=pen.canvas.width; card.height=pen.canvas.height;
+  const small=document.createElement("canvas"); small.width=512; small.height=Math.round(512*card.height/card.width);
+  const s=small.getContext("2d"), ink=new T.CanvasTexture(small); ink.colorSpace=T.SRGBColorSpace;
+  const margin=new T.Mesh(new T.PlaneGeometry(0.16,0.16*small.height/small.width),new T.MeshBasicMaterial({map:ink,transparent:true}));
+  margin.rotation.x=-pi/2; margin.position.set(0.092,0.0035,0.094); reading.page.add(margin);
+  let shown=-1;
+  return (t)=>{
+    card.hidden=t<0.9; const p=reduced?1:clamp((t-1.1)/5.4);
+    pen.paint(p); if(p===shown) return; shown=p;
+    for(const [g,cv] of [[c,card],[s,small]]){ // the same ink, darkened for paper
+      g.globalCompositeOperation="source-over"; g.clearRect(0,0,cv.width,cv.height); g.drawImage(pen.canvas,0,0,cv.width,cv.height);
+      g.globalCompositeOperation="source-atop"; g.fillStyle="rgba(34,20,12,.82)"; g.fillRect(0,0,cv.width,cv.height); }
+    ink.needsUpdate=true;
+  };
+})();
 function readScene(t){
   stage(3); useRig("flight"); strapIn();
   const lookUp=span(t,0,0.9)*(1-span(t,1,1.8))+span(t,3,3.5)*(1-span(t,4.3,4.9))+span(t,6,6.9);
@@ -1171,7 +1190,7 @@ function readScene(t){
   spin(B.Neck,right,-0.2*(1-lookUp)); spin(B.Head,right,-0.3*(1-lookUp)+0.06*lookUp); spin(B.Head,up,0.3*lookUp);
   blinkTail(0.15,t);
   const hips=wp(B.Hips); reading.chair.position.set(hips.x,hips.y-0.09,hips.z); reading.chair.rotation.y=h+pi;
-  reading.paint(t);
+  reading.paint(t); note(t);
   const drift=reduced?0:span(t,0,FILM.read);
   const tall=cam.aspect<1; // on a phone, keep her in the middle
   lens(36); cam.position.set((tall?-0.1:0.1)+drift*0.25,1.15,2.55-drift*0.25); cam.lookAt(tall?0.14:0.55,hips.y+0.3,0);
