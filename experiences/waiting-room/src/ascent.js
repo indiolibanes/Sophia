@@ -1,6 +1,6 @@
 // The climb after liftoff: the layers of the atmosphere, a slow orbit, then the dark
 // departure with a distant sun and only the ship's own lights.
-export const FLY = 13, CABIN = 19, ORBIT = 41, LEAVE = 55, SATURN_AT = 66, DOT = 83, GATE = 91, WRITE = 132, DONE = 142;
+export const FLY = 13, CABIN = 19, ORBIT = 41, LEAVE = 55, SATURN_AT = 66, DOT = 83, GATE = 91, WRITE = 137, DONE = 147;
 
 // Angle of the nose away from straight up: a gravity turn, ending in horizontal flight.
 export function pitchAt(u) {
@@ -96,10 +96,11 @@ export function buildAscent(T, { space, earth, earthUniforms, nightStars, hemi, 
     return { layer: i, km: low + (high - low) * clamp((u - a) / (b - a)) };
   };
 
-  function update(u, camera, reduced, padLift) {
+  function update(u, camera, reduced, padLift, linger = 0) { // linger: time the viewer chose to stay by the planet
     const climbing = u >= FLY && u < ORBIT, orbiting = u >= ORBIT && u < LEAVE, leaving = u >= LEAVE && u < SATURN_AT, far = u >= SATURN_AT && u < DOT, looking = u >= DOT;
     const dark = ease(LEAVE, LEAVE + 6, u);
-    hemi.intensity = 0.9 - 0.86 * dark; rim.intensity = 2.2 - 1.9 * dark;
+    const night = u < FLY; // on the pad the ship lights itself
+    hemi.intensity = (night ? 0.32 : 0.6) - 0.56 * dark; rim.intensity = (night ? 0.9 : 1.7) - 1.4 * dark;
     if (u < FLY) space.background.setHex(0x02030a); else skyAt(u);
     if (leaving || far || looking) space.background.setHex(0x010105);
     nightStars.visible = (u < FLY || u > 17) && !looking;
@@ -111,8 +112,9 @@ export function buildAscent(T, { space, earth, earthUniforms, nightStars, hemi, 
       c.position.set(wrap(d.x - run * Math.sin(at), 24), wrap(d.y - run * Math.cos(at), 18), d.z); c.material.opacity = 0.55 * ease(FLY, FLY + 0.8, u) * (1 - ease(17, CABIN, u));
     }
     rocket.rotation.set(0, 0, 0);
+    if (earthUniforms.tip) earthUniforms.tip.value = climbing ? 1.83 : 0.2; // the ground under the climb, then the whole face
     const roll = reduced ? 0 : 0.028 * Math.max(0, Math.min(u, LEAVE) - 14.2); // the ground sliding by underneath
-    earth.rotation.z = u < SATURN_AT ? roll : 0;
+    earth.rotation.z = climbing ? roll : 0; // the whole planet is seen the right way up
     if (u < FLY) { rainbow(padLift > 0.15, u, reduced, clamp(padLift / 4, 0.25, 1)); }
     if (climbing) { // liftoff and the first half of the turn, seen from one steady place
       const v = ease(FLY, CABIN, u), R = 60 - 22 * v;
@@ -126,11 +128,11 @@ export function buildAscent(T, { space, earth, earthUniforms, nightStars, hemi, 
     } else if (orbiting) { // the turn completes: level with the ground, moving along it
       const v = (u - ORBIT) / (LEAVE - ORBIT), around = (t) => Math.PI / 2 + 0.52 - 0.92 * clamp((t - ORBIT) / (LEAVE - ORBIT), -1, 1);
       const heading = (t) => -Math.PI / 2 + (around(t) - Math.PI / 2) + (Math.PI / 2 - pitchAt(t));
-      earth.scale.setScalar(3.4); earth.position.set(0, -0.7, 0); earthUniforms.turn.value = 0.4 + (reduced ? 0 : (u - ORBIT) * 0.035);
+      earth.scale.setScalar(3.4); earth.position.set(0, -0.7, 0); earthUniforms.turn.value = 0.4 + (reduced ? 0 : (u - ORBIT + linger) * 0.035);
       const a = around(u);
       rocket.scale.setScalar(0.24); rocket.position.set(Math.cos(a) * 4.25, -0.7 + Math.sin(a) * 4.25 * 0.92, 1.2); rocket.rotation.z = heading(u);
       camera.position.set(0, 0.9 - 0.5 * v, 15.5 - 2 * ease(0, 1, v)); camera.lookAt(0, -0.2, 0);
-      rainbow(true, u, reduced, 1, heading);
+      rainbow(true, u + linger, reduced, 1, (t) => heading(t - linger));
     } else if (leaving) { // the planet falls behind, into the dark
       const v = ease(LEAVE, SATURN_AT, u);
       earth.scale.setScalar(3.4 - 2.9 * v); earth.position.set(-5.5 * v, -0.7 - 1.6 * v, -26 * v); earthUniforms.turn.value = 1.17 + (u - LEAVE) * 0.02;
