@@ -2,7 +2,7 @@ import * as T from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import foxData from "../assets/sophia-mascot.glb";
 import rocketData from "../assets/eclipse-runner.glb";
-import landData from "../assets/earth/land.webp";
+import { paintEarthMap } from "./earth-map.js";
 import { dressRocket } from "./hull.js";
 import astroData from "../assets/sophia-astronaut.glb";
 import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
@@ -1095,8 +1095,7 @@ const earth=new T.Group(); space.add(earth);
 const earthUniforms={sun:{value:V(-0.82,0.34,0.46).normalize()},turn:{value:0}};
 const earthVertex=`varying vec3 p; varying vec3 n; varying vec3 v; void main(){p=position;n=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);v=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`;
 // real coastlines (Natural Earth); clouds, seas, snow and city lights are drawn here
-const landMap=new T.TextureLoader().load(landData,()=>{ if(mode==="cine"&&paused) draw(); });
-landMap.generateMipmaps=false; landMap.minFilter=T.LinearFilter; landMap.wrapS=T.RepeatWrapping;
+const landMap=paintEarthMap(T);
 earthUniforms.map={value:landMap}; earthUniforms.tip={value:0.2};
 earth.add(new T.Mesh(new T.SphereGeometry(1,128,96),new T.ShaderMaterial({uniforms:earthUniforms,vertexShader:earthVertex,fragmentShader:`uniform vec3 sun; uniform float turn; uniform float tip; uniform sampler2D map; varying vec3 p; varying vec3 n; varying vec3 v;
  float h(vec3 q){return fract(sin(dot(q,vec3(12.99,78.23,37.71)))*43758.5453);}

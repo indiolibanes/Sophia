@@ -48,7 +48,7 @@ Open `dist/index.html` in a browser. `tests/browser.py` is an optional end-to-en
 | `src/flight-suit.mjs`, `src/flight-uniform.mjs` | Suit pressure layer shader and the blue flight uniform with its details. |
 | `src/orbit-reading.js` | Set of the orbit reading scene. |
 | `src/hull.js` | Run-time dressing of the rocket: panelled metal, reflections and lamp halos. The model file is not changed. |
-| `assets/earth/` | Land mask for the planet, from Natural Earth (public domain); see its notice. |
+| `src/earth-map.js`, `src/coast.js` | The planet map, painted at load from Natural Earth coastlines (public domain). |
 | `src/dream.js` | The ring, the passage and the empty room after the Pale Blue Dot, drawn in code with no extra assets. |
 | `src/tesseract.js` | The hypercube, the lattice of rooms and the doors she can choose. |
 | `src/rec-deck.js` | The Recreation Deck, rebuilt from the film stills. |
