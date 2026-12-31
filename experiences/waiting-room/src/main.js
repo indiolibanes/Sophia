@@ -7,6 +7,7 @@ import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
 import {closeFlightSuit} from "./flight-suit.mjs";
 import {buildAscent,FLY,CABIN,ORBIT,LEAVE,SATURN_AT,DOT,GATE,WRITE,DONE} from "./ascent.js";
 import {buildDream,DREAM} from "./dream.js";
+import {buildTesseract,TESS,ROOMS} from "./tesseract.js";
 import {clone as cloneRig} from "three/addons/utils/SkeletonUtils.js";
 import {dressFlightUniform, fixForeheadStar, CLOTH} from "./flight-uniform.mjs";
 import {buildHelmetBubble} from "./helmet-bubble.mjs";
@@ -927,7 +928,7 @@ function dissolve(t,outside){
   hidden.forEach((o)=>o.visible=false); scene.background=null; fox.visible=ready; r.autoClear=false; r.clearDepth(); r.render(scene,cam);
   r.autoClear=true; scene.background=bg; hidden.forEach((o)=>o.visible=true); island.visible=false;
 }
-function draw(){ if(!ready) return; $("#note").hidden=true; if(mode!=="cine"&&mode!=="end") $("#relaunch").hidden=$("#autocam").hidden=true; support.visible=mode==="cine"&&now<WEND; if(mode==="film"||mode==="filmEnd"){ renderFilm(P.t); return; } if(mode==="hop"||mode==="board"){ renderHop(); return; } if(mode==="cabin"){ renderCabin(); return; } if(mode==="cine"||mode==="end"||mode==="wait"){ renderCine(Math.min(now,CINE)); if(mode==="wait") $("#nextbtn").hidden=false; } else if(mode==="title"){ P.intro=0; renderExplore(); overlay(L.intro); ring.visible=false; } else renderExplore(); }
+function draw(){ if(!ready) return; $("#note").hidden=true; if(mode==="tess"){ renderTess(); return; } if(mode!=="cine"&&mode!=="end") $("#relaunch").hidden=$("#autocam").hidden=true; support.visible=mode==="cine"&&now<WEND; if(mode==="film"||mode==="filmEnd"){ renderFilm(P.t); return; } if(mode==="hop"||mode==="board"){ renderHop(); return; } if(mode==="cabin"){ renderCabin(); return; } if(mode==="cine"||mode==="end"||mode==="wait"){ renderCine(Math.min(now,CINE)); if(mode==="wait") $("#nextbtn").hidden=false; } else if(mode==="title"){ P.intro=0; renderExplore(); overlay(L.intro); ring.visible=false; } else renderExplore(); }
 
 // ---------- waking up in the void ----------
 voidScene.add(new T.HemisphereLight(0xaab8ff,0x2a2038,1.7));
@@ -937,7 +938,7 @@ const leaf=new T.Group(); voidScene.add(leaf); leaf.visible=false;
   const m=new T.Mesh(geo,new T.MeshLambertMaterial({color:0xe9e2cc,flatShading:true,side:T.DoubleSide})); m.rotation.x=-pi/2; m.position.y=-0.04; leaf.add(m); }
 const island=leaf.clone(); island.visible=false; scene.add(island); // the last scrap of floor under her
 let inVoid=false;
-function stage(v){ if(v===inVoid) return; inVoid=v; const to=v===4?dream.scene:v===3?reading.scene:v===2?cabin:v?voidScene:scene; to.add(fox,tailLight,support,...flares); leaf.visible=v===true; if(sheet) sheet.visible=!v; }
+function stage(v){ if(v===inVoid) return; inVoid=v; const to=v===5?tess.scene:v===4?dream.scene:v===3?reading.scene:v===2?cabin:v?voidScene:scene; to.add(fox,tailLight,support,...flares); leaf.visible=v===true; if(sheet) sheet.visible=!v; }
 function renderWake(u){
   stage(true); paws.forEach((g)=>g.visible=false); body.visible=false; fox.visible=ready; rocket.visible=false;
   const lie=1-span(u,5.6,7.6), ground=span(u,5.6,7.6), eyes=1-span(u,2.4,3.3)+span(u,3.8,4)*(1-span(u,4.2,4.5));
@@ -1077,6 +1078,7 @@ const skyLight=new T.HemisphereLight(0x6f86c9,0x07070d,0.9); space.add(skyLight)
 const rim=new T.DirectionalLight(0xffd9a0,2.2); rim.position.set(-6,3,2); space.add(rim);
 const celestial=buildCelestial(T,space);
 const dream=buildDream(T,{card});
+const tess=buildTesseract(T,{card});
 const night=new T.BufferGeometry(); night.setAttribute("position",new T.Float32BufferAttribute(Array.from({length:900},()=>{const a=rnd()*pi*2, y=rnd()*2-1, q=Math.sqrt(1-y*y); return [Math.cos(a)*q*300,y*300,Math.sin(a)*q*300];}).flat(),3));
 const nightStars=new T.Points(night,new T.PointsMaterial({color:0x9fb0d8,size:1.3,sizeAttenuation:false})); space.add(nightStars);
 const earth=new T.Group(); space.add(earth);
@@ -1151,6 +1153,50 @@ function renderLaunch(u){
   [[5,10],[14.5,18.5],[19.5,24.8],[26,30.8],[33.5,37.5]].forEach(([x0,x1],i)=>{ const v=line(u,GATE+x0,GATE+x1); if(v){cap=L.dream[i];a=v;} });
   overlay(cap,0,0,false,a);
 }
+// ---------- the tesseract: every room there could be, and the few she picks ----------
+let tessT=0, tessPick=null, tessGone=0, tessHover=null;
+const doorBox=$("#doors");
+const doorButtons=ROOMS.map((id,i)=>{ const b=document.createElement("button"); b.type="button"; b.dataset.room=id; doorBox.append(b);
+  b.addEventListener("click",()=>pickRoom(i)); for(const on of ["pointerenter","focus"]) b.addEventListener(on,()=>{ tessHover=i; if(paused) draw(); });
+  for(const off of ["pointerleave","blur"]) b.addEventListener(off,()=>{ tessHover=null; if(paused) draw(); }); return b; });
+function startTess(){ $("main").classList.remove("launch"); leaveLaunch(); look.yaw=look.pitch=0; document.exitPointerLock?.(); mode="tess"; tessT=0; tessPick=null; tessHover=null; tessGone=0; paused=false; keys.clear(); leap=null; auto=false; yay(false); say(); stopScore(); blush(0);
+  $("main").dataset.mode="tess"; $("#nextbtn").hidden=true; $("#count").hidden=true; $("#tries").hidden=true; $("#note").hidden=true; $("#bar").style.width="0"; setPlay("pause"); renderTess(); }
+// the piano room is still being dreamed; the others open
+function pickRoom(i){ if(mode!=="tess"||tessPick!==null||tessT<TESS.choose) return; audio(); paused=false; setPlay("pause");
+  if(ROOMS[i]==="piano"){ tessHover=i; sfx("ting"); tessSoon=tessT+3; return; }
+  tessPick=i; tessGone=0; sfx("go"); }
+let tessSoon=0;
+function enterRoom(id){
+  if(id==="waiting"){ reset(); return; }
+  if(id==="empty"){ startLaunch(); now=WEND+GATE-0.6; while(fired<events.length&&events[fired][0]<=now) fired++; setPlay("pause"); return; }
+  startFilm(); if(id==="deck") P.t=FILM.read;
+}
+function tessStep(dt){
+  const before=tessT; tessT+=dt; const cue=(t,name)=>before<t&&tessT>=t&&sfx(name);
+  cue(0.3,"zap"); cue(TESS.dive,"go"); cue(TESS.choose,"ting");
+  if(tessPick!==null&&(tessGone+=dt)>=TESS.fly){ enterRoom(ROOMS[tessPick]); return; }
+  renderTess();
+}
+function renderTess(){
+  stage(5); const her=tess.update(tessT,cam,reduced,look,tessPick,tessGone,tessHover);
+  cam.fov=48; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  useRig("mascot"); fox.visible=ready&&her.visible;
+  if(fox.visible){ const curious=tessPick===null&&tessHover!==null;
+    pose({x:her.x,z:her.z,h:pi-her.turn,time:tessT,lift:her.y,spread:0.45,mood:{Smile:0.45,Surprised:curious?0.35:span(tessT,TESS.choose,TESS.choose+0.4)*(1-span(tessT,TESS.choose+1.5,TESS.choose+2.2))}});
+    fox.updateMatrixWorld(true); blinkTail(0.35,tessT); }
+  r.render(tess.scene,cam);
+  // the names sit under their doors
+  const open=tessT>=TESS.choose&&tessPick===null; doorBox.hidden=!open;
+  if(open){ const c=r.domElement, v=V();
+    tess.doors.forEach((d,i)=>{ const b=doorButtons[i]; v.set(0,-0.72,0); d.group.localToWorld(v); v.project(cam);
+      b.textContent=L.rooms[i]; b.style.left=(c.offsetLeft+(v.x+1)/2*c.clientWidth)+"px"; b.style.top=(c.offsetTop+(1-v.y)/2*c.clientHeight)+"px"; }); }
+  $("#black").style.opacity=Math.max(1-span(tessT,0,0.6),tessPick===null?0:span(tessGone,TESS.fly-0.5,TESS.fly));
+  let cap="", a=0;
+  for(const [x0,x1,key_] of [[0.8,TESS.dive,0],[TESS.dive+0.6,TESS.choose+2.6,1]]){ const v=line(tessT,x0,x1); if(v){cap=L.tess[key_];a=v;} }
+  if(tessT<tessSoon&&tessPick===null){ cap=L.tess[2]; a=1; }
+  overlay(cap,0,0,false,a); $("#hint").hidden=true;
+}
+window.tessTest=(t,o={})=>{ startTess(); tessT=t; tessHover=o.hover??null; tessPick=o.pick??null; tessGone=o.gone??0; paused=true; renderTess(); };
 // after the dot: the ring, the passage of hexagrams and the empty room
 function renderDream(d){
   stage(4); const her=dream.update(d,cam,reduced,look);
@@ -1169,7 +1215,7 @@ function renderDream(d){
   }
   r.render(dream.scene,cam);
 }
-function leaveLaunch(){ cam.up.set(0,1,0); look.yaw=look.pitch=0; look.id=null; $("#autocam").hidden=true; $("#relaunch").hidden=true; ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
+function leaveLaunch(){ $("#doors").hidden=true; cam.up.set(0,1,0); look.yaw=look.pitch=0; look.id=null; $("#autocam").hidden=true; $("#relaunch").hidden=true; ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
 // Her handwriting closes the story, stroke by stroke in the order it was written.
 // Each pixel stores when the pen reached it (red), its ink (green) and its colour (blue).
 const pen=(()=>{
@@ -1550,7 +1596,7 @@ function hopStep(dt){
   if(P.on&&P.on.pad&&!leap&&Math.hypot(P.x-FOOT.x,P.z-FOOT.z)<0.55) startBoard();
 }
 function landed(s){ const i=surfaces.indexOf(s); P.floor=s.y; if(i>P.at){ P.at=i; } if(s.m) s.vel+=1.3; sfx("land"); if(s.i!==undefined) sfx("note"+(s.i%7)); }
-function startLaunch(){ look.yaw=look.pitch=0; wasAboard=false; for(let i=0;i<celestial.count;i++) setTimeout(()=>celestial.canvas(i),600+i*900); document.exitPointerLock?.(); mode="cine"; now=WEND+0.001; fired=0; while(fired<events.length&&events[fired][0]<=now) fired++; keys.clear(); leap=null; yay(false); $("main").dataset.mode="cine"; $("main").classList.add("launch"); $("#nextbtn").hidden=true; }
+function startLaunch(){ $("#doors").hidden=true; look.yaw=look.pitch=0; wasAboard=false; for(let i=0;i<celestial.count;i++) setTimeout(()=>celestial.canvas(i),600+i*900); document.exitPointerLock?.(); mode="cine"; now=WEND+0.001; fired=0; while(fired<events.length&&events[fired][0]<=now) fired++; keys.clear(); leap=null; yay(false); $("main").dataset.mode="cine"; $("main").classList.add("launch"); $("#nextbtn").hidden=true; }
 function startCine(){ document.exitPointerLock?.(); pend.x=pend.y=0; yay(false); say(); edge=0; waveT=-1; from={...P}; mode="cine"; now=0; fired=0; keys.clear(); $("main").dataset.mode="cine"; setPlay("pause"); }
 function jump(){ if(paused) return; if(mode==="hop"){ if(!P.on||leap) return; P.vy=2.65; P.on=null; scratchT=-1; sfx("hop"); return; } if(mode!=="explore"||P.intro<1||P.y>0) return; P.vy=2.2; P.y=0.001; sfx("hop"); }
 
@@ -1688,6 +1734,7 @@ function tick(ts){ const dt=Math.min(0.1,(ts-last)/1000||0); last=ts; requestAni
   if(mode==="hop"){ hopStep(dt); if(mode==="hop") renderHop(); return; }
   if(mode==="board"){ boardStep(dt); return; }
   if(mode==="film"){ filmStep(dt); return; }
+  if(mode==="tess"){ tessStep(dt); return; }
   if(mode==="cabin"){ if(cabinStep(dt)) renderCabin(); return; }
   if(mode==="explore"){ walkStep(dt); if(mode==="explore") renderExplore(); return; }
   const before=now; now+=dt; if(before<WEND&&now>=WEND){ now=WEND; yay(false); startHop(); return; } while(fired<events.length&&events[fired][0]<=now) events[fired++][1]();
@@ -1704,8 +1751,8 @@ $("#view").onclick=()=>{ if(mode==="hop"){ P.first=!P.first; $("#view").textCont
 $("#sound").onclick=()=>{soundOn=!soundOn; if(master) master.gain.value=soundOn?1:0;$("#sound").textContent=soundOn?L.soundOn:L.soundOff;};
 function applyLang(){ L=TEXT[lang]; document.documentElement.lang=lang==="pt"?"pt-BR":lang; $("#lang").textContent=L.flag; setPlay(playKey); $("#go").textContent=L.go; $("#films").textContent=L.films; $("#autocam").textContent=L.autocam; $("#relaunch").textContent=L.relaunch; $("#view").textContent=P.third?L.first:L.third; $("#sound").textContent=soundOn?L.soundOn:L.soundOff; $("#hint").textContent=mode==="hop"?L.hopHint:L.hint; $("#touchhint").textContent=L.touch; $("#nextbtn").textContent=L.next+" ▶"; say(); }
 $("#lang").onclick=()=>{ const all=Object.keys(TEXT); lang=all[(all.indexOf(lang)+1)%all.length]; try{localStorage.setItem("sophia-lang",lang);}catch{} applyLang(); if(ready) draw(); };
-$("#films").onclick=()=>{ if(!ready) return; audio(); paused=false; startFilm(); };
-$("#nextbtn").onclick=()=>{ ac&&ac.resume(); if(mode==="end") startFilm(); else if(mode==="wait") startHop(); };
+$("#films").onclick=()=>{ if(!ready) return; audio(); paused=false; startTess(); };
+$("#nextbtn").onclick=()=>{ ac&&ac.resume(); if(mode==="end") startTess(); else if(mode==="wait") startHop(); };
 document.querySelectorAll("footer button").forEach((b)=>b.addEventListener("pointerup",()=>b.blur()));
 const KEYS={ArrowUp:"up",KeyW:"up",ArrowDown:"down",KeyS:"down",ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right"};
 addEventListener("keydown",(e)=>{ if(e.code==="Space"&&(mode==="explore"||mode==="hop")){ e.preventDefault(); if(!e.repeat) jump(); return; } const k=KEYS[e.code]; if(k&&playing()){e.preventDefault();keys.add(k);auto=false;leap=null;}});
@@ -1760,7 +1807,7 @@ function release(e,tap){ const start=presses.get(e.pointerId); presses.delete(e.
 const flying=()=>$("main").classList.contains("launch");
 // inside the ship a mouse only has to move; elsewhere, and on touch, it is a drag
 const turnView=(dx,dy)=>{ swing(dx,dy); if(paused||mode==="filmEnd"||mode==="end") draw(); };
-const viewable=()=>flying()||aboardShip();
+const viewable=()=>flying()||aboardShip()||(mode==="tess"&&tessPick===null);
 vp.addEventListener("pointerdown",(e)=>{ if(viewable()&&e.target.tagName!=="BUTTON"){ look.id=e.pointerId; look.x=e.clientX; look.y=e.clientY; vp.setPointerCapture(e.pointerId); } });
 vp.addEventListener("pointermove",(e)=>{ if(!viewable()) return; if(document.pointerLockElement===vp) turnView(e.movementX,e.movementY); else if(look.id===e.pointerId){ turnView(e.clientX-look.x,e.clientY-look.y); look.x=e.clientX; look.y=e.clientY; } else if(e.pointerType==="mouse"&&!e.buttons&&e.target.tagName!=="BUTTON"&&aboardShip()) turnView(clamp(e.movementX,-40,40),clamp(e.movementY,-40,40)); });
 for(const n of ["pointerup","pointercancel"]) vp.addEventListener(n,(e)=>{ if(look.id===e.pointerId) look.id=null; });
