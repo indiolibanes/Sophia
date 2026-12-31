@@ -13,6 +13,7 @@ This is a **private prototype**. It builds to one HTML file that runs offline.
 5. **Recreation Deck.** A mission badge waits above a stand. Walking to it starts her transformation into the blue flight uniform; afterwards she can catch the brass ball, which arms the Fold Drive.
 6. **Launch, cabin ascent and passage past worlds drawn from her own story.** The ship leaves on its own once she is dressed. Aboard, moving the mouse or dragging turns the view all the way round the cabin.
 7. **Film scenes.** Orbit reading, where the cabin can be looked round in the same way, and a longer zero-gravity game on the Recreation Deck. The "Scenes" button plays them directly.
+8. **The empty room.** After the Pale Blue Dot, the dot opens into a ring and a passage of hexagrams, then into a dim room with a yin-yang floor and the eight trigrams. Her tail becomes nine, a paper bird turns into butterflies and a fish into a bird before her handwriting closes the story. It borrows from Daoist reading (the Zhuangzi butterfly and the Kun and Peng) and from the nine-tailed fox of Chinese myth. The room can be looked round.
 
 ## Controls
 
@@ -45,6 +46,7 @@ Open `dist/index.html` in a browser. `tests/browser.py` is an optional end-to-en
 | `src/launch-pad.ts` | Vertical launch pad, adapted from the portfolio. |
 | `src/flight-suit.mjs`, `src/flight-uniform.mjs` | Suit pressure layer shader and the blue flight uniform with its details. |
 | `src/orbit-reading.js` | Set of the orbit reading scene. |
+| `src/dream.js` | The ring, the passage and the empty room after the Pale Blue Dot, drawn in code with no extra assets. |
 | `src/rec-deck.js` | The Recreation Deck, rebuilt from the film stills. |
 | `src/transformation.js` | Effects of the suit-up sequence. |
 | `assets/` | Three delivery models and their [manifest](assets/manifest.json). |
