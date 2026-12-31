@@ -1,123 +1,149 @@
-// Moons, nebulae and a galaxy painted by code (no photographs), adapted from the
-// owner's own study of astronomical scales, and flown past after the Earth.
+// The sky the ship flies through is made of her own story: the moon folded out of
+// the room's paper, the brass ball, the paper bird, her tail, the book's margins and
+// the star on her forehead. All of it is drawn here, on canvases, for this piece.
 const TAU = Math.PI * 2;
-const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
-const mix = (a, b, t) => a + (b - a) * t;
-const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-function hash2(x,y,s){let h=Math.imul(x|0,374761393)^Math.imul(y|0,668265263)^Math.imul(s|0,1274126177);h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return(h>>>0)/4294967296}
-function vnoise(x,y,s){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
-  const a=hash2(ix,iy,s),b=hash2(ix+1,iy,s),c=hash2(ix,iy+1,s),d=hash2(ix+1,iy+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
-function fbm(x,y,s,o){let a=.5,f=1,t=0;for(let i=0;i<o;i++){t+=a*vnoise(x*f,y*f,s+i*17);f*=2.03;a*=.5}return t}
-function pvn(x,y,s,P){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
-  const x0=((ix%P)+P)%P,x1=(x0+1)%P,a=hash2(x0,iy,s),b=hash2(x1,iy,s),c=hash2(x0,iy+1,s),d=hash2(x1,iy+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
-function pfbm(x,y,s,o,P){let a=.5,f=1,t=0;for(let i=0;i<o;i++){t+=a*pvn(x*f,y*f,s+i*17,P*f);f*=2;a*=.5}return t}
-function rng(a){return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
-const OUT=new Float64Array(4);
-function cv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
-function paint(w,h,fn){
-  const c=cv(w,h),x=c.getContext('2d'),im=x.createImageData(w,h),d=im.data;
-  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-    OUT[0]=OUT[1]=OUT[2]=OUT[3]=0;fn((i+.5)/w,(j+.5)/h,OUT,i,j);
-    const k=(j*w+i)*4;d[k]=OUT[0]*255;d[k+1]=OUT[1]*255;d[k+2]=OUT[2]*255;d[k+3]=OUT[3]*255;
-  }
-  x.putImageData(im,0,0);return c;
+const seeded = (n) => () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+const surface = (size) => { const el = document.createElement('canvas'); el.width = el.height = size; return [el, el.getContext('2d')]; };
+const path = (c, points, close = true) => { c.beginPath(); points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); if (close) c.closePath(); };
+function glow(c, x, y, r, rgb, a) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
 }
-function put(o,r,g,b,i){const m=.55+.9*i;o[0]=r*m;o[1]=g*m;o[2]=b*m;o[3]=i<0?0:i>1?1:i}
-function craters(cx,size,rnd,P){
-  for(let i=0;i<P.n;i++){
-    const a=rnd()*TAU,rr=Math.sqrt(rnd())*.97,px=Math.cos(a)*rr,py=Math.sin(a)*rr,z=Math.sqrt(1-rr*rr);
-    const R=size*(.0035+Math.pow(rnd(),3.4)*P.cr1)*(.55+.45*z),hb=.25+.75*rnd();
-    cx.save();cx.translate((px+1)*size/2,(py+1)*size/2);cx.rotate(a);cx.scale(Math.max(.2,z),1);
-    const g=cx.createRadialGradient(0,0,R*.25,0,0,R*2.1);
-    g.addColorStop(0,`rgba(${P.bright},${P.haloA*hb})`);g.addColorStop(1,`rgba(${P.bright},0)`);
-    cx.fillStyle=g;cx.beginPath();cx.arc(0,0,R*2.1,0,TAU);cx.fill();
-    cx.fillStyle=`rgba(20,15,10,${P.floorA})`;cx.beginPath();cx.arc(0,0,R*.62,0,TAU);cx.fill();
-    cx.restore();
-  }
+// a four-pointed star, the shape of the mark on her forehead
+function spark(c, x, y, r, color, tall = 1) {
+  c.save(); c.fillStyle = color; c.shadowColor = color; c.shadowBlur = r * 1.6; c.beginPath(); c.moveTo(x, y - r * tall);
+  c.quadraticCurveTo(x + r * 0.12, y - r * 0.12, x + r * 0.62, y); c.quadraticCurveTo(x + r * 0.12, y + r * 0.12, x, y + r * tall);
+  c.quadraticCurveTo(x - r * 0.12, y + r * 0.12, x - r * 0.62, y); c.quadraticCurveTo(x - r * 0.12, y - r * 0.12, x, y - r * tall);
+  c.fill(); c.restore();
 }
-function moon(size,seed,P){
-  const A=paint(size,size,(u,v,o)=>{
-    const x=u*2-1,y=v*2-1,r2=x*x+y*y;if(r2>1.04)return;
-    const z=Math.sqrt(Math.max(0,1-r2)),lon=Math.atan2(x,z),lat=Math.asin(clamp(y,-1,1));
-    const n1=fbm(lon*P.f1+5,lat*P.f1+2,seed,5),n2=fbm(lon*P.f2,lat*P.f2+9,seed+5,4);
-    const t=sstep(P.t0,P.t1,n1),m=.78+.44*n2;
-    o[0]=mix(P.dark[0],P.light[0],t)*m;o[1]=mix(P.dark[1],P.light[1],t)*m;o[2]=mix(P.dark[2],P.light[2],t)*m;o[3]=1;
+
+function foldedMoon() {
+  const [el, c] = surface(360), next = seeded(47), mid = [156, 160];
+  const ring = (n, r, turn) => Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * TAU + turn, k = r * (0.93 + next() * 0.09);
+    return [180 + Math.cos(a) * k, 180 + Math.sin(a) * k];
   });
-  const cx=A.getContext('2d'),rnd=rng(seed*7+3);
-  craters(cx,size,rnd,P);
-  if(P.valhalla){
-    const pcx=-.22,pcy=-.18,rr=Math.hypot(pcx,pcy),z=Math.sqrt(1-rr*rr);
-    cx.save();cx.translate((pcx+1)*size/2,(pcy+1)*size/2);cx.rotate(Math.atan2(pcy,pcx));cx.scale(z,1);
-    const g=cx.createRadialGradient(0,0,0,0,0,size*.06);g.addColorStop(0,'rgba(225,215,200,.6)');g.addColorStop(1,'rgba(225,215,200,0)');
-    cx.fillStyle=g;cx.beginPath();cx.arc(0,0,size*.06,0,TAU);cx.fill();
-    for(let k=1;k<=8;k++){cx.strokeStyle=`rgba(215,205,190,${.32-k*.03})`;cx.lineWidth=size*.0042;cx.beginPath();cx.arc(0,0,size*(.014+k*.02),0,TAU);cx.stroke()}
-    cx.restore();
+  const outer = ring(14, 146, 0.1), inner = ring(7, 82, 0.35);
+  glow(c, 180, 180, 180, '214,206,240', 0.28);
+  const facet = (a, b, d) => {
+    const x = (a[0] + b[0] + d[0]) / 3 - 180, y = (a[1] + b[1] + d[1]) / 3 - 180;
+    const lit = Math.max(0, Math.min(1, 0.55 - (x * 0.62 + y * 0.55) / 190 + (next() - 0.5) * 0.3));
+    path(c, [a, b, d]);
+    c.fillStyle = `rgb(${62 + lit * 175},${60 + lit * 166},${92 + lit * 122})`; c.fill();
+    c.strokeStyle = `rgba(255,248,224,${0.12 + lit * 0.3})`; c.lineWidth = 1.4; c.stroke();
+  };
+  for (let i = 0; i < 7; i++) {
+    const a = inner[i], b = inner[(i + 1) % 7], o = [outer[2 * i], outer[(2 * i + 1) % 14], outer[(2 * i + 2) % 14]];
+    facet(mid, a, b); facet(a, o[0], o[1]); facet(a, o[1], b); facet(b, o[1], o[2]);
   }
-  const im=cx.getImageData(0,0,size,size),d=im.data,L=[-.52,-.42,.74];
-  for(let j=0;j<size;j++){const y=(j+.5)/size*2-1;for(let i=0;i<size;i++){
-    const x=(i+.5)/size*2-1,r2=x*x+y*y,k=(j*size+i)*4,r=Math.sqrt(r2),edge=clamp((1-r)*size*.5+.5);
-    if(edge<=0){d[k+3]=0;continue}
-    const z=Math.sqrt(Math.max(0,1-r2)),lam=Math.max(0,x*L[0]+y*L[1]+z*L[2]),sh=.035+1.12*Math.pow(lam,.85)*(.82+.18*z);
-    d[k]*=sh;d[k+1]*=sh;d[k+2]*=sh;d[k+3]=255*edge;
-  }}
-  cx.putImageData(im,0,0);return A;
+  return el;
 }
-function galaxy(size,seed,P){
-  return paint(size,size,(u,v,o,i,j)=>{
-    const x=u*2-1,y=v*2-1,c=Math.cos(P.rot),s=Math.sin(P.rot),xr=x*c+y*s,yr=(-x*s+y*c)/P.tilt,r=Math.hypot(xr,yr);if(r>1.3)return;
-    const th=Math.atan2(yr,xr),ph=P.arms*(th+P.wind*Math.log(r+.05))+2.2*(fbm(xr*3,yr*3,seed,3)-.5);
-    const armA=Math.pow(.5+.5*Math.cos(ph),P.sharp),Id=Math.exp(-r/.3),Ib=Math.exp(-Math.pow(r/.1,1.4))*1.5;
-    let bar=0;if(P.bar){const bx=xr*.9+yr*.43,by=-xr*.43+yr*.9;bar=Math.exp(-((bx/.22)*(bx/.22)+(by/.08)*(by/.08)))*.9}
-    let I=Id*(.25+.95*armA*sstep(.06,.28,r))*1.9+Ib+bar+Math.exp(-r/.6)*.06;
-    I*=.7+.6*fbm(xr*14,yr*14,seed+3,3);
-    const dust=Math.pow(.5+.5*Math.cos(P.arms*(th+P.wind*Math.log(r+.05))+.9),5)*sstep(.12,.4,r)*.75;
-    I*=1-dust*.75;I*=1-sstep(.85,1.2,r);
-    const wn=clamp(armA*sstep(.15,.5,r)),pink=sstep(.72,.8,fbm(xr*20,yr*20,seed+9,2))*armA*.5;
-    put(o,mix(1,.66,wn)+pink*.4,mix(.82,.78,wn)-pink*.2,mix(.55,1,wn)-pink*.1,I*.8);
-    if(hash2(i,j,seed)>.9985){o[0]=o[1]=o[2]=1;o[3]=Math.max(o[3],.9)}
-  });
+
+function brassPlanet() {
+  const [el, c] = surface(360);
+  const band = (from, to) => {
+    c.save(); c.translate(180, 180); c.rotate(-0.32); c.strokeStyle = '#8fd4ff'; c.shadowColor = '#8fd4ff'; c.shadowBlur = 12;
+    for (const [rx, width] of [[150, 7], [132, 2]]) { c.lineWidth = width; c.beginPath(); c.ellipse(0, 0, rx, rx * 0.24, 0, from, to); c.stroke(); }
+    c.restore();
+  };
+  glow(c, 180, 180, 178, '255,196,107', 0.22);
+  band(Math.PI, TAU);
+  const g = c.createRadialGradient(146, 138, 8, 180, 180, 98);
+  g.addColorStop(0, '#fff0c4'); g.addColorStop(0.35, '#d9a94e'); g.addColorStop(0.8, '#7a5422'); g.addColorStop(1, '#2c1c10');
+  c.fillStyle = g; c.beginPath(); c.arc(180, 180, 92, 0, TAU); c.fill();
+  c.save(); c.clip(); c.strokeStyle = 'rgba(60,38,14,.35)'; c.lineWidth = 3;
+  for (let i = -3; i <= 3; i++) { c.beginPath(); c.ellipse(180, 180 + i * 25, 96, 18, -0.32, 0, Math.PI); c.stroke(); }
+  c.restore();
+  band(0, Math.PI);
+  spark(c, 292, 88, 14, '#fff3cf');
+  return el;
 }
-const mkHelix=()=>paint(360,360,(u,v,o)=>{
-  const x=u*2-1,y=v*2-1,c=Math.cos(-.35),s=Math.sin(-.35),xr=x*c+y*s,yr=(-x*s+y*c)/.9,r=Math.hypot(xr,yr);if(r>1.2)return;
-  const a=(Math.atan2(yr,xr)/TAU+.5)*40,stk=pfbm(a,r*3.2,21,4,40),n=fbm(x*8,y*8,22,4);
-  const ring=Math.exp(-Math.pow((r-.5)/.2,2)),ring2=Math.exp(-Math.pow((r-.64)/.14,2))*.7;
-  const I=(ring+ring2)*(.25+1.1*stk)*(.7+.6*n)+Math.max(0,1-r/.45)*.1+Math.exp(-r*r/.0012)*.9,k=sstep(.25,.85,r);
-  put(o,mix(.25,.95,k),mix(.85,.42,k),mix(.95,.3,k)*(1-k*.4),I*.55);
-});
-const mkHour=()=>paint(340,340,(u,v,o)=>{
-  const x=u*2-1,y=v*2-1,d1=Math.hypot(x,y-.4),d2=Math.hypot(x,y+.4);let e=9;
-  if(d2>.5)e=Math.min(e,Math.abs(d1-.5));if(d1>.5)e=Math.min(e,Math.abs(d2-.5));
-  const n=fbm(x*6,y*6,61,4);let I=Math.exp(-(e/.05)*(e/.05))*(.55+.9*n);
-  if(d1<.5||d2<.5)I+=.12*(.4+n);
-  const wr=Math.abs(Math.hypot(x/.3,y/.075)-1);I+=Math.exp(-(wr/.16)*(wr/.16))*1.2+Math.exp(-(x*x+y*y)/.004)*.8;
-  if(I<.01)return;const k=sstep(.1,.8,Math.abs(y));
-  put(o,mix(.45,1,k),mix(.98,.38,k),mix(.7,.28,k),I);
-});
-const mkSpire=()=>paint(220,440,(u,v,o)=>{
-  const M=(uu,vv)=>{const xc=.5+.05*Math.sin(vv*3.2+.6),hw=.05+.3*Math.pow(sstep(.04,1,vv),1.15)+.05*(fbm(uu*8,vv*8,42,4)-.5),top=.05+.03*fbm(uu*10,1.7,43,3);
-    return clamp((hw-Math.abs(uu-xc))/.022)*clamp((vv-top)/.022)*(1-sstep(.86,1,vv))};
-  const m0=M(u,v),m1=M(u+.024,v-.016),rim=m0*(1-m1),bgA=clamp(1.15-Math.hypot((u-.5)*2,(v-.4)*1.25)*1.3)*sstep(0,.2,v),n=fbm(u*4+3,v*4,44,5);
-  const pr=.12+.25*fbm(u*14,v*14,45,4);
-  o[0]=mix((.08+.35*n)*bgA,pr,m0)+rim*(.55+.6*n);
-  o[1]=mix((.3+.5*n)*bgA*.7,pr*.5,m0)+rim*(.34+.3*n);
-  o[2]=mix((.38+.6*n)*bgA*.8,pr*.28,m0)+rim*.18;
-  o[3]=Math.max(bgA*.9,m0);
-});
+
+function paperBird() {
+  const [el, c] = surface(420);
+  // a folded crane in profile: head bent down, one wing raised, the far one behind, tail up
+  const at = {
+    beak: [44, 176], head: [88, 122], crown: [110, 156], breast: [168, 262], wing: [190, 36],
+    far: [300, 82], back: [272, 244], tail: [390, 108], keel: [222, 322], shoulder: [216, 222],
+  };
+  const faces = [['beak', 'head', 'crown'], ['head', 'breast', 'crown'], ['shoulder', 'far', 'back'], ['breast', 'wing', 'back'], ['back', 'tail', 'keel'], ['breast', 'back', 'keel']];
+  glow(c, 220, 180, 200, '120,110,220', 0.2);
+  faces.forEach((f, i) => { path(c, f.map((k) => at[k])); c.fillStyle = `rgba(${i % 2 ? '242,232,205' : '150,160,255'},${0.2 + (i % 3) * 0.11})`; c.fill(); });
+  c.strokeStyle = 'rgba(255,214,128,.8)'; c.lineWidth = 2; c.shadowColor = '#ffc46b'; c.shadowBlur = 9;
+  faces.forEach((f) => { path(c, f.map((k) => at[k])); c.stroke(); });
+  Object.values(at).forEach(([x, y], i) => spark(c, x, y, 11 + (i % 3) * 4, '#ffe9b0'));
+  return el;
+}
+
+function tailNebula() {
+  const [el, c] = surface(420), next = seeded(163);
+  // the curl of her tail: thick in the middle, cream at the tip
+  const at = (k) => {
+    const a = 2.5 - k * 4.3, r = 148 - k * 70;
+    return [214 + Math.cos(a) * r, 222 - Math.sin(a) * r];
+  };
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 620; i++) {
+    const k = next(), [x, y] = at(k), wide = 8 + Math.sin(k * Math.PI * 0.92) * 46;
+    const rgb = k > 0.74 ? '238,226,196' : next() < 0.3 ? '132,96,230' : '52,72,190';
+    glow(c, x + (next() - 0.5) * wide, y + (next() - 0.5) * wide, 7 + next() * wide * 0.5, rgb, 0.085);
+  }
+  const chain = [0.04, 0.17, 0.3, 0.38, 0.52, 0.66, 0.8, 0.95].map((k, i) => { const [x, y] = at(k); return [x + ((i % 2) * 2 - 1) * 13, y + (((i + 1) % 3) - 1) * 9]; });
+  c.strokeStyle = 'rgba(255,205,110,.7)'; c.lineWidth = 1.8; c.shadowColor = '#ffc46b'; c.shadowBlur = 8; path(c, chain, false); c.stroke();
+  chain.forEach(([x, y], i) => spark(c, x, y, i % 3 ? 10 : 17, '#ffdf9a'));
+  return el;
+}
+
+function marginNebula() {
+  const [el, c] = surface(420), next = seeded(911);
+  glow(c, 210, 250, 190, '96,120,230', 0.24);
+  for (const side of [-1, 1]) {
+    const x = (v) => 210 + side * v;
+    c.beginPath(); c.moveTo(x(4), 246); c.quadraticCurveTo(x(78), 208, x(166), 236); c.lineTo(x(150), 326);
+    c.quadraticCurveTo(x(74), 300, x(4), 334); c.closePath();
+    c.fillStyle = 'rgba(214,206,240,.2)'; c.fill(); c.strokeStyle = 'rgba(255,240,205,.75)'; c.lineWidth = 2.4; c.stroke();
+    // unreadable handwriting: the note in the margin, too far away to read
+    c.strokeStyle = 'rgba(255,224,158,.5)'; c.lineWidth = 1.5;
+    for (let row = 0; row < 5; row++) {
+      c.beginPath();
+      for (let v = 24; v < 134 - row * 5; v += 3) c.lineTo(x(v), 250 + row * 14 - Math.sin((v / 166) * Math.PI) * 17 + Math.sin(v * 0.9 + row) * 2.6 * next());
+      c.stroke();
+    }
+  }
+  for (let i = 0; i < 90; i++) {
+    const k = next(), x = 210 + (next() - 0.5) * (90 + k * 260), y = 236 - k * 200;
+    if (i % 9) { c.fillStyle = `rgba(255,224,158,${1 - k * 0.8})`; c.beginPath(); c.arc(x, y, 1 + next() * 2.2, 0, TAU); c.fill(); }
+    else spark(c, x, y, 7 + (1 - k) * 9, '#ffe9b0');
+  }
+  return el;
+}
+
+function foreheadStar() {
+  const [el, c] = surface(420);
+  glow(c, 210, 210, 205, '255,196,107', 0.3); glow(c, 210, 210, 80, '255,240,200', 0.7);
+  c.strokeStyle = 'rgba(255,214,128,.38)'; c.lineWidth = 1.6;
+  for (const r of [112, 150]) { c.beginPath(); c.ellipse(210, 210, r, r * 0.34, -0.5, 0, TAU); c.stroke(); }
+  spark(c, 210, 210, 104, '#ffd68a', 1.45);
+  spark(c, 210, 210, 48, '#fff6da');
+  spark(c, 210, 38, 15, '#ffe9b0'); spark(c, 210, 388, 21, '#ffe9b0');
+  return el;
+}
 
 const BODIES = [
-  { size: 3.0, glow: false, paint: () => moon(340, 7, { f1: 3.2, f2: 11, t0: 0.42, t1: 0.58, dark: [0.27, 0.23, 0.19], light: [0.62, 0.57, 0.5], n: 70, cr1: 0.05, bright: '235,230,220', haloA: 0.55, floorA: 0.3 }) },
-  { size: 2.7, glow: false, paint: () => moon(340, 19, { f1: 4.5, f2: 14, t0: 0.35, t1: 0.75, dark: [0.2, 0.17, 0.14], light: [0.36, 0.31, 0.26], n: 330, cr1: 0.03, bright: '225,215,200', haloA: 0.5, floorA: 0.25, valhalla: true }) },
-  { size: 5.4, glow: true, paint: mkHelix },
-  { size: 5.0, glow: true, paint: mkHour },
-  { size: 3.4, tall: 2, glow: false, paint: mkSpire },
-  { size: 7.0, glow: true, paint: () => galaxy(420, 47, { tilt: 0.34, rot: -0.62, arms: 2, wind: 1.6, sharp: 2.6, bar: false }) },
+  { size: 3.0, glow: false, paint: foldedMoon },
+  { size: 3.6, glow: false, paint: brassPlanet },
+  { size: 5.6, glow: true, paint: tailNebula },
+  { size: 5.0, glow: true, paint: paperBird },
+  { size: 5.4, glow: true, paint: marginNebula },
+  { size: 5.2, glow: true, paint: foreheadStar },
 ];
 const STEP = 2.3, LIFE = 5.4;
 
 export function buildCelestial(T, space) {
   const canvases = [];
   const planes = BODIES.map((body) => {
-    const plane = new T.Mesh(new T.PlaneGeometry(1, body.tall ?? 1), new T.MeshBasicMaterial({
+    const plane = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({
       transparent: true, depthWrite: false, blending: body.glow ? T.AdditiveBlending : T.NormalBlending,
     }));
     plane.visible = false; space.add(plane); return plane;
