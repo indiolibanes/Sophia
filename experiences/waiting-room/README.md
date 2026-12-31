@@ -11,8 +11,8 @@ This is a **private prototype**. It builds to one HTML file that runs offline.
 3. **Waking in the void.**
 4. **Origami blocks.** Jump to the launch pad. A counter records falls.
 5. **Recreation Deck.** A mission badge waits above a stand. Walking to it starts her transformation into the blue flight uniform; afterwards she can catch the brass ball, which arms the Fold Drive.
-6. **Launch and passage past Saturn.**
-7. **Film scenes.** Orbit reading and the zero-gravity drift on the Recreation Deck. The "Scenes" button plays them directly.
+6. **Launch, cabin ascent and passage past moons and nebulae.** The ship leaves on its own once she is dressed. Aboard, moving the mouse or dragging turns the view all the way round the cabin.
+7. **Film scenes.** Orbit reading, where the cabin can be looked round in the same way, and a longer zero-gravity game on the Recreation Deck. The "Scenes" button plays them directly.
 
 ## Controls
 

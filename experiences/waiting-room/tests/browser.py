@@ -39,9 +39,8 @@ with sync_playwright() as p:
     until('state().mode=="cabin"')
     print("boarded", flush=True)
     until("state().suited")
-    page.wait_for_selector("#nextbtn:visible", timeout=180000)
     page.screenshot(path=str(SHOTS / "cabin.png"))
-    page.click("#nextbtn")
+    until('state().mode=="cine"', seconds=600)  # the ship leaves on its own
     until('state().mode=="end"', seconds=900)
     print("launched; errors:", errors)
     page.click("#nextbtn")

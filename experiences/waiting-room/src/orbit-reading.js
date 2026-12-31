@@ -2,6 +2,7 @@
 // blue-green hardcover, the journey passing outside a very wide window.
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {buildAscentSky} from './ascent-sky.js';
+import {buildShipInterior} from './ship-interior.js';
 
 export function buildOrbitReading(T, {solid, flat, card, earth}) {
   const scene = new T.Scene();
@@ -22,6 +23,15 @@ export function buildOrbitReading(T, {solid, flat, card, earth}) {
   const stars = new T.BufferGeometry(); stars.setAttribute('position', new T.Float32BufferAttribute(spots, 3));
   const outside = new T.Group(); scene.add(outside);
   outside.add(new T.Points(stars, new T.PointsMaterial({color: 0xdfe6ff, size: 1.6, sizeAttenuation: false})));
+  const around = []; // stars for the side windows and the skylight
+  for (let i = 0, n = 53; i < 900; i++) {
+    const next = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+    const a = next() * Math.PI * 2, y = next() * 2 - 1, q = Math.sqrt(1 - y * y);
+    if (Math.sin(a) * q > -0.55) around.push(Math.cos(a) * q * 40, y * 40, Math.sin(a) * q * 40);
+  }
+  const ring = new T.BufferGeometry(); ring.setAttribute('position', new T.Float32BufferAttribute(around, 3));
+  outside.add(new T.Points(ring, new T.PointsMaterial({color: 0xdfe6ff, size: 1.6, sizeAttenuation: false})));
+  scene.add(buildShipInterior(T, {solid, flat, card}));
   const planet = earth.clone(); planet.scale.setScalar(13); planet.position.set(2.2, -10.85, -15); planet.rotation.set(0.5, 0, 0.12); outside.add(planet); // wholly behind the wall
   const comet = add(new T.Mesh(new T.SphereGeometry(0.035, 8, 8), flat(0xfff4c8)), 0, 0, -6, outside);
   const trail = add(new T.Mesh(new T.PlaneGeometry(0.9, 0.012), flat(0xffe6a0, {transparent: true, opacity: 0.5})), 0.45, -0.02, 0, comet);
@@ -94,7 +104,7 @@ export function buildOrbitReading(T, {solid, flat, card, earth}) {
     geometry.setIndex(index); geometry.computeVertexNormals();
     chair.add(new T.Mesh(geometry, webbing));
   };
-  for (const s of [-1, 1]) ribbon([[s * 0.15, 0.86, -0.27], [s * 0.095, 0.5, 0.04], [s * 0.06, 0.38, 0.205], [s * 0.035, 0.21, 0.235]], 0.04);
+  for (const s of [-1, 1]) ribbon([[s * 0.18, 0.86, -0.27], [s * 0.15, 0.52, 0.04], [s * 0.125, 0.34, 0.215], [s * 0.04, 0.2, 0.238]], 0.036);
   ribbon([[-0.36, 0.0, -0.16], [-0.2, 0.15, 0.13], [0, 0.18, 0.235], [0.2, 0.15, 0.13], [0.36, 0.0, -0.16]], 0.055);
   add(new T.Mesh(new RoundedBoxGeometry(0.085, 0.075, 0.025, 2, 0.01), gold), 0, 0.185, 0.245, chair);
 
