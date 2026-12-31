@@ -1,6 +1,8 @@
 // Scene 1 of the film study, "Orbit Reading": strapped into the pilot seat with a
 // blue-green hardcover, the journey passing outside a very wide window.
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import {buildAscentSky} from './ascent-sky.js';
+import {buildShipInterior} from './ship-interior.js';
 
 export function buildOrbitReading(T, {solid, flat, card, earth}) {
   const scene = new T.Scene();
@@ -19,9 +21,19 @@ export function buildOrbitReading(T, {solid, flat, card, earth}) {
     spots.push((next() - 0.5) * 60, (next() - 0.3) * 30, -20 - next() * 6);
   }
   const stars = new T.BufferGeometry(); stars.setAttribute('position', new T.Float32BufferAttribute(spots, 3));
-  scene.add(new T.Points(stars, new T.PointsMaterial({color: 0xdfe6ff, size: 1.6, sizeAttenuation: false})));
-  const planet = earth.clone(); planet.scale.setScalar(13); planet.position.set(2.2, -11.35, -9); planet.rotation.set(0.5, 0, 0.12); scene.add(planet);
-  const comet = add(new T.Mesh(new T.SphereGeometry(0.035, 8, 8), flat(0xfff4c8)), 0, 0, -6);
+  const outside = new T.Group(); scene.add(outside);
+  outside.add(new T.Points(stars, new T.PointsMaterial({color: 0xdfe6ff, size: 1.6, sizeAttenuation: false})));
+  const around = []; // stars for the side windows and the skylight
+  for (let i = 0, n = 53; i < 900; i++) {
+    const next = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+    const a = next() * Math.PI * 2, y = next() * 2 - 1, q = Math.sqrt(1 - y * y);
+    if (Math.sin(a) * q > -0.55) around.push(Math.cos(a) * q * 40, y * 40, Math.sin(a) * q * 40);
+  }
+  const ring = new T.BufferGeometry(); ring.setAttribute('position', new T.Float32BufferAttribute(around, 3));
+  outside.add(new T.Points(ring, new T.PointsMaterial({color: 0xdfe6ff, size: 1.6, sizeAttenuation: false})));
+  scene.add(buildShipInterior(T, {solid, flat, card}));
+  const planet = earth.clone(); planet.scale.setScalar(13); planet.position.set(2.2, -10.85, -15); planet.rotation.set(0.5, 0, 0.12); outside.add(planet); // wholly behind the wall
+  const comet = add(new T.Mesh(new T.SphereGeometry(0.035, 8, 8), flat(0xfff4c8)), 0, 0, -6, outside);
   const trail = add(new T.Mesh(new T.PlaneGeometry(0.9, 0.012), flat(0xffe6a0, {transparent: true, opacity: 0.5})), 0.45, -0.02, 0, comet);
   trail.rotation.z = -0.07;
 
@@ -32,13 +44,23 @@ export function buildOrbitReading(T, {solid, flat, card, earth}) {
     return path;
   };
   const WIN = [-1.15, 2.75, 0.5, 2.2, 0.34];
-  const hull = (outer, hole, depth, color, z) => {
+  const hull = (outer, hole, depth, color, z, parent) => {
     const shape = outer; shape.holes.push(hole);
-    add(new T.Mesh(new T.ExtrudeGeometry(shape, {depth, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2}), solid(color)), 0, 0, z);
+    add(new T.Mesh(new T.ExtrudeGeometry(shape, {depth, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2}), solid(color)), 0, 0, z, parent);
   };
-  hull(octagon(-9, 11, -12, 9, 0.1, new T.Shape()), octagon(...WIN), 0.12, 0x161c2e, -1.55);
-  hull(octagon(WIN[0] - 0.14, WIN[1] + 0.14, WIN[2] - 0.14, WIN[3] + 0.14, WIN[4] + 0.08, new T.Shape()), octagon(...WIN), 0.14, 0x39435c, -1.45);
-  box(0.07, 1.72, 0.08, 0x2a3144, 1.95, 1.35, -1.38);
+  const wall = (win, parent) => {
+    hull(octagon(-9, 11, -12, 9, 0.1, new T.Shape()), octagon(...win), 0.12, 0x161c2e, -1.55, parent);
+    hull(octagon(win[0] - 0.14, win[1] + 0.14, win[2] - 0.14, win[3] + 0.14, win[4] + 0.08, new T.Shape()), octagon(...win), 0.14, 0x39435c, -1.45, parent);
+  };
+  const reading = new T.Group(); scene.add(reading);
+  wall(WIN, reading);
+  box(0.07, 1.72, 0.08, 0x2a3144, 1.95, 1.35, -1.38, reading);
+  // for the climb the window is one tall pane: the landscape is the subject
+  const climb = new T.Group(); scene.add(climb); climb.visible = false;
+  wall([-1.25, 2.85, 0.5, 2.82, 0.42], climb);
+  add(new T.Mesh(new T.BoxGeometry(0.035, 0.035, 0.02), flat(0xffb24a)), 2.93, 1.35, -1.27, climb);
+  const view = buildAscentSky(T); view.sky.visible = false; scene.add(view.sky);
+  const ascent = (on) => { outside.visible = reading.visible = !on; climb.visible = view.sky.visible = on; };
 
   // console under the window, with a few calm lights
   soft(3.6, 0.2, 0.5, 0x1f263a, 1.0, 0.34, -1.12);
@@ -49,7 +71,7 @@ export function buildOrbitReading(T, {solid, flat, card, earth}) {
     c.beginPath(); c.ellipse(w * 0.28, h * 0.6, 62, 20, -0.4, 0, 7); c.stroke();
     for (let i = 0; i < 5; i++) { c.fillStyle = i % 2 ? '#ffc46b' : '#59c8e8'; c.fillRect(w * 0.58, 22 + i * 19, 40 + (i * 37) % 60, 6); }
   });
-  for (const x of [1.15, 1.85]) add(new T.Mesh(new T.PlaneGeometry(0.55, 0.27), flat(0xffffff, {map: screen})), x, 0.24, -0.86);
+  for (const x of [1.15, 1.85]) add(new T.Mesh(new T.PlaneGeometry(0.55, 0.27), flat(0xffffff, {map: screen})), x, 0.24, -0.86, reading);
 
   // pilot seat: tall padded back, headrest, arm rests and pedestal
   const chair = new T.Group(); scene.add(chair);
@@ -82,7 +104,7 @@ export function buildOrbitReading(T, {solid, flat, card, earth}) {
     geometry.setIndex(index); geometry.computeVertexNormals();
     chair.add(new T.Mesh(geometry, webbing));
   };
-  for (const s of [-1, 1]) ribbon([[s * 0.15, 0.86, -0.27], [s * 0.095, 0.5, 0.04], [s * 0.06, 0.38, 0.205], [s * 0.035, 0.21, 0.235]], 0.04);
+  for (const s of [-1, 1]) ribbon([[s * 0.18, 0.86, -0.27], [s * 0.15, 0.52, 0.04], [s * 0.125, 0.34, 0.215], [s * 0.04, 0.2, 0.238]], 0.036);
   ribbon([[-0.36, 0.0, -0.16], [-0.2, 0.15, 0.13], [0, 0.18, 0.235], [0.2, 0.15, 0.13], [0.36, 0.0, -0.16]], 0.055);
   add(new T.Mesh(new RoundedBoxGeometry(0.085, 0.075, 0.025, 2, 0.01), gold), 0, 0.185, 0.245, chair);
 
@@ -105,5 +127,5 @@ export function buildOrbitReading(T, {solid, flat, card, earth}) {
     comet.visible = k > 0 && k < 1;
     comet.position.set(6 - 6 * k, 3.1 - 0.45 * k, -6);
   };
-  return {scene, chair, book, leaves, page, paint};
+  return {scene, chair, book, leaves, page, paint, ascent, sky: view.uniforms};
 }

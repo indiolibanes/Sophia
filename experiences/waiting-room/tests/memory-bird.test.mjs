@@ -8,7 +8,7 @@ test("only one memory remains beside Sophia after waking",()=>{
  assert.deepEqual(sampleWakeMemories(17.6),{land:1,others:0});
 });
 
-test("the surviving bird points before the porthole reveals Saturn, then returns to the exterior",()=>{
+test("the surviving bird points before the porthole lights up, then returns to the exterior",()=>{
  assert.equal(sampleMemoryFlight(MEMORY_CUTAWAY-0.1).interior,false);
  assert.equal(sampleMemoryFlight(MEMORY_CUTAWAY).interior,true);
  assert.equal(sampleMemoryFlight(MEMORY_CUTAWAY).blackout,1);

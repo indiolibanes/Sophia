@@ -1,6 +1,17 @@
 // The climb after liftoff: the layers of the atmosphere, a slow orbit, then the dark
 // departure with a distant sun and only the ship's own lights.
-export const FLY = 13, ORBIT = 33, LEAVE = 55, SATURN_AT = 66, DOT = 79, WRITE = 90, DONE = 100;
+export const FLY = 13, CABIN = 19, ORBIT = 41, LEAVE = 55, SATURN_AT = 66, DOT = 83, WRITE = 94, DONE = 104;
+
+// Angle of the nose away from straight up: a gravity turn, ending in horizontal flight.
+export function pitchAt(u) {
+  const keys = [[14.2, 0], [CABIN, 0.66], [ORBIT, 1.12], [ORBIT + 6, Math.PI / 2]];
+  if (u <= keys[0][0]) return 0;
+  for (let i = 1; i < keys.length; i++) {
+    const [a, p] = keys[i - 1], [b, q] = keys[i];
+    if (u <= b) { const k = (u - a) / (b - a); return p + (q - p) * k * k * (3 - 2 * k); }
+  }
+  return Math.PI / 2;
+}
 
 export function buildAscent(T, { space, earth, earthUniforms, nightStars, hemi, rim, rocket, height }) {
   const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -22,19 +33,6 @@ export function buildAscent(T, { space, earth, earthUniforms, nightStars, hemi, 
     s.userData = { x: ((i * 37) % 23) - 11, y: ((i * 53) % 17) - 8, z: -((i * 29) % 9) + 1, w: 2.5 + (i % 5) * 0.8 };
     s.scale.set(s.userData.w * 1.9, s.userData.w * 0.75, 1); return s;
   });
-  // mesosphere: meteors burning up
-  const streak = new T.MeshBasicMaterial({ color: 0xfff1cf, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
-  const meteors = Array.from({ length: 5 }, () => { const m = new T.Mesh(new T.PlaneGeometry(1.6, 0.025), streak); m.rotation.z = -0.7; extras.add(m); return m; });
-  // thermosphere: aurora curtains above the limb
-  const auroraUniforms = { time: { value: 0 }, strength: { value: 0 } };
-  const aurora = new T.Mesh(new T.PlaneGeometry(34, 7, 80, 1), new T.ShaderMaterial({
-    uniforms: auroraUniforms, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: `uniform float time; varying vec2 u; void main(){u=uv; vec3 p=position; p.y+=sin(p.x*.35+time*.5)*.9; p.z+=sin(p.x*.8-time*.7)*.6; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader: `uniform float time; uniform float strength; varying vec2 u; void main(){
-      float rays=.55+.45*sin(u.x*140.+sin(u.x*23.+time)*5.); float body=smoothstep(0.,.18,u.y)*pow(1.-u.y,2.);
-      vec3 c=mix(vec3(.1,1.,.55),vec3(.55,.2,.9),u.y); gl_FragColor=vec4(c,body*rays*strength*sin(3.1416*u.x));}`,
-  }));
-  aurora.position.set(0, -0.6, -9); extras.add(aurora);
   // the distant sun
   const sun = sprite(glow("rgba(255,244,214,1)"), { blending: T.AdditiveBlending }); extras.add(sun);
   const core = new T.Mesh(new T.CircleGeometry(0.09, 24), new T.MeshBasicMaterial({ color: 0xfff7e0 })); extras.add(core);
@@ -65,27 +63,37 @@ export function buildAscent(T, { space, earth, earthUniforms, nightStars, hemi, 
   }
   const dot = sprite(glow("rgba(190,222,255,1)", 64), { blending: T.AdditiveBlending }); extras.add(dot);
   dot.position.set(0.45 * Math.cos(0.32), -0.45 * Math.sin(0.32), 0.1); dot.scale.setScalar(0.11); dot.renderOrder = 2;
-  function rainbow(on, u, reduced, length = 1) {
+  // the trail is laid along where she has been, so the turn can be read in it
+  function rainbow(on, u, reduced, length = 1, heading = null) {
     trail.visible = on; if (!on) return;
     const w = 0.15, step = 0.34 * length;
+    trail.rotation.z = -rocket.rotation.z;
+    let x = 0, y = 0;
+    const path = Array.from({ length: STEPS }, (_, k) => {
+      const angle = heading ? heading(u - k * 0.42) : rocket.rotation.z, reach = k ? step : 0.35 + step / 2;
+      x += Math.sin(angle) * reach; y -= Math.cos(angle) * reach;
+      return { x, y, angle };
+    });
     for (const { m, b, k } of tiles) {
-      const beat = reduced ? k % 2 : (k + Math.floor(u * 9)) % 2;
-      m.position.set((b - 2.5) * w + (beat ? 0.11 : -0.11) * Math.min(1, k / 2), -0.35 - (k + 0.5) * step, -0.05);
-      m.scale.set(w * 1.04, step * 1.04, 1); m.material.opacity = 0.95 * (1 - k / STEPS);
+      const beat = reduced ? k % 2 : (k + Math.floor(u * 9)) % 2, at = path[k];
+      const across = (b - 2.5) * w + (beat ? 0.11 : -0.11) * Math.min(1, k / 2);
+      m.position.set(at.x + Math.cos(at.angle) * across, at.y + Math.sin(at.angle) * across, -0.05);
+      m.rotation.z = at.angle;
+      m.scale.set(w * 1.04, step * 1.12, 1); m.material.opacity = 0.95 * (1 - k / STEPS);
     }
   }
 
-  const sky = [[FLY, 0x5f97d6], [17, 0x2b5aa8], [21, 0x10204f], [25, 0x060a22], [29, 0x02030a]].map(([t, c]) => [t, new T.Color(c)]);
+  const sky = [[FLY, 0x5f97d6], [15.5, 0x2b5aa8], [17.5, 0x10204f], [CABIN, 0x060a22], [ORBIT, 0x02030a]].map(([t, c]) => [t, new T.Color(c)]);
   const skyAt = (u) => {
     let i = 1; while (i < sky.length - 1 && u > sky[i][0]) i++;
     const [a, c] = sky[i - 1], [b, d] = sky[i];
     return space.background.copy(c).lerp(d, clamp((u - a) / (b - a)));
   };
-  const LAYERS = [[FLY, 17, 0, 12], [17, 21, 12, 50], [21, 25, 50, 85], [25, 29, 85, 600], [29, ORBIT, 600, 2000]];
+  const LAYERS = [[FLY, 23, 0, 12], [23, 28, 12, 50], [28, 33, 50, 85], [33, ORBIT, 85, 600], [ORBIT, ORBIT + 6, 600, 2000]];
   const altitude = (u) => {
     const i = LAYERS.findIndex(([a, b]) => u >= a && u < b); if (i < 0) return null;
     const [a, b, low, high] = LAYERS[i];
-    return { layer: i, km: Math.round(low + (high - low) * clamp((u - a) / (b - a))) };
+    return { layer: i, km: low + (high - low) * clamp((u - a) / (b - a)) };
   };
 
   function update(u, camera, reduced, padLift) {
@@ -94,41 +102,41 @@ export function buildAscent(T, { space, earth, earthUniforms, nightStars, hemi, 
     hemi.intensity = 0.9 - 0.86 * dark; rim.intensity = 2.2 - 1.9 * dark;
     if (u < FLY) space.background.setHex(0x02030a); else skyAt(u);
     if (leaving || far || looking) space.background.setHex(0x010105);
-    nightStars.visible = (u < FLY || u > 24) && !looking;
+    nightStars.visible = (u < FLY || u > 17) && !looking;
     earth.visible = climbing || orbiting || leaving;
     for (const c of clouds) {
-      c.visible = climbing && u < 19;
-      const d = c.userData, y = ((d.y - (reduced ? 0 : (u - FLY) * 9) + 800) % 18) - 9;
-      c.position.set(d.x, y, d.z); c.material.opacity = 0.55 * ease(FLY, FLY + 0.8, u) * (1 - ease(16.5, 19, u));
+      c.visible = climbing && u < CABIN;
+      const d = c.userData, run = reduced ? 0 : (u - FLY) * 7, at = pitchAt(u);
+      const wrap = (v, size) => ((v % size) + size * 1.5) % size - size / 2;
+      c.position.set(wrap(d.x - run * Math.sin(at), 24), wrap(d.y - run * Math.cos(at), 18), d.z); c.material.opacity = 0.55 * ease(FLY, FLY + 0.8, u) * (1 - ease(17, CABIN, u));
     }
-    meteors.forEach((m, i) => {
-      const p = ((u * 0.9 + i * 0.37) % 1.3) / 0.5;
-      m.visible = !reduced && u > 21 && u < 25.5 && p < 1;
-      m.position.set(-6 + i * 2.8 + p * 2.2, 4.5 - (i % 3) - p * 1.9, -5);
-    });
-    aurora.visible = u > 24.5 && u < ORBIT;
-    auroraUniforms.time.value = reduced ? 0 : u; auroraUniforms.strength.value = 0.85 * ease(24.5, 27, u) * (1 - ease(30, ORBIT, u));
     rocket.rotation.set(0, 0, 0);
+    const roll = reduced ? 0 : 0.028 * Math.max(0, Math.min(u, LEAVE) - 14.2); // the ground sliding by underneath
+    earth.rotation.z = u < SATURN_AT ? roll : 0;
     if (u < FLY) { rainbow(padLift > 0.15, u, reduced, clamp(padLift / 4, 0.25, 1)); }
-    if (climbing) { // a huge curved ground that rounds into a planet as she rises
-      const v = ease(FLY, ORBIT, u), R = 60 - 52 * v;
-      earth.scale.setScalar(R); earth.position.set(0, -R - 2.6 - 0.8 * v, -3 - 6 * v); earthUniforms.turn.value = u * 0.012;
-      camera.position.set(1.4 * Math.sin(v * 2), 0.5, 10 + 2 * v); camera.lookAt(0, 0.1, 0);
-      const shake = reduced ? 0 : Math.sin(u * 47) * 0.012 * (1 - ease(FLY, 24, u));
-      rocket.scale.setScalar(0.5 - 0.16 * v); rocket.position.set(-0.3 + shake, -1.5 + 0.9 * v, 0); rocket.rotation.z = -0.22 * v;
-      rainbow(true, u, reduced);
-    } else if (orbiting) { // one slow arc around the whole planet, into sunrise
-      const v = (u - ORBIT) / (LEAVE - ORBIT), a = 2.55 - 2.3 * v;
+    if (climbing) { // liftoff and the first half of the turn, seen from one steady place
+      const v = ease(FLY, CABIN, u), R = 60 - 22 * v;
+      earth.scale.setScalar(R); earth.position.set(0, -R - 2.6 - 0.5 * v, -3 - 3 * v); earthUniforms.turn.value = u * 0.012;
+      camera.position.set(0, 0.5, 10); camera.lookAt(0, 0.1, 0);
+      const shake = reduced ? 0 : Math.sin(u * 47) * 0.012 * (1 - ease(FLY, CABIN, u));
+      let x = -0.75, y = -1.75; // the path already flown, added up along the changing heading
+      for (let t = FLY; t < Math.min(u, CABIN); t += 0.1) { x += Math.sin(pitchAt(t)) * 0.042; y += Math.cos(pitchAt(t)) * 0.042; }
+      rocket.scale.setScalar(0.5 - 0.1 * v); rocket.position.set(x + shake, y, 0); rocket.rotation.z = -pitchAt(u);
+      rainbow(true, u, reduced, 1, (t) => -pitchAt(t));
+    } else if (orbiting) { // the turn completes: level with the ground, moving along it
+      const v = (u - ORBIT) / (LEAVE - ORBIT), around = (t) => Math.PI / 2 + 0.52 - 0.92 * clamp((t - ORBIT) / (LEAVE - ORBIT), -1, 1);
+      const heading = (t) => -Math.PI / 2 + (around(t) - Math.PI / 2) + (Math.PI / 2 - pitchAt(t));
       earth.scale.setScalar(3.4); earth.position.set(0, -0.7, 0); earthUniforms.turn.value = 0.4 + (reduced ? 0 : (u - ORBIT) * 0.035);
-      const R = 4.7, at = V(Math.cos(a) * R, -0.7 + Math.sin(a) * R * 0.82, Math.sin(a) * 1.6 + 1.2);
-      rocket.scale.setScalar(0.24); rocket.rotation.z = a - Math.PI + 0.02; rocket.position.copy(at);
-      camera.position.set(-1.8 + 3.6 * v, 0.9 - 0.5 * v, 15.5 - 2 * ease(0, 1, v)); camera.lookAt(0, -0.2, 0);
-      rainbow(true, u, reduced);
+      const a = around(u);
+      rocket.scale.setScalar(0.24); rocket.position.set(Math.cos(a) * 4.25, -0.7 + Math.sin(a) * 4.25 * 0.92, 1.2); rocket.rotation.z = heading(u);
+      camera.position.set(0, 0.9 - 0.5 * v, 15.5 - 2 * ease(0, 1, v)); camera.lookAt(0, -0.2, 0);
+      rainbow(true, u, reduced, 1, heading);
     } else if (leaving) { // the planet falls behind, into the dark
       const v = ease(LEAVE, SATURN_AT, u);
       earth.scale.setScalar(3.4 - 2.9 * v); earth.position.set(-5.5 * v, -0.7 - 1.6 * v, -26 * v); earthUniforms.turn.value = 1.17 + (u - LEAVE) * 0.02;
-      camera.position.set(1.8 - 1.8 * v, 0.4, 13.5 - 2.5 * v); camera.lookAt(0, -0.2 + 0.2 * v, 0);
-      rocket.scale.setScalar(0.24 + 0.22 * v); rocket.position.set(1.1 + 0.3 * v - 3 * (1 - v) * 0.4, -1.4 + 0.7 * v, 2); rocket.rotation.z = -1.15;
+      camera.position.set(0, 0.4, 13.5 - 2.5 * v); camera.lookAt(0, -0.2 + 0.2 * v, 0);
+      const off = ease(LEAVE, LEAVE + 4, u), from = V(Math.cos(Math.PI / 2 - 0.4) * 4.25, -0.7 + Math.sin(Math.PI / 2 - 0.4) * 4.25 * 0.92, 1.2);
+      rocket.scale.setScalar(0.24 + 0.22 * v); rocket.position.copy(from).lerp(V(1.4, -0.7, 2), off); rocket.rotation.z = -Math.PI / 2 - 0.4 + 0.8 * off;
       rainbow(true, u, reduced);
     } else if (far) {
       const v = clamp((u - SATURN_AT) / (DOT - SATURN_AT));

@@ -38,7 +38,7 @@ export function dressFlightUniform(T, model, B, card) {
   const surface = (u, v, from = front) => cast(u, v, from)?.point.addScaledVector(from, 0.008) ?? null;
   // Every detail is sewn to the cloth: its vertices lie on the body surface and copy
   // the skin weights found there, so it bends with her instead of hovering over it.
-  const lay = (cols, rows, uvAt, material, from, lift) => {
+  const lay = (cols, rows, uvAt, material, from, lift, depthAt = null) => {
     const base = skin[0], bones = base.skeleton.bones;
     const verts = [], uvs = [], ids = [], weights = [], index = [], ok = [];
     const p = new T.Vector3(), mix = new T.Matrix4(), one = new T.Matrix4();
@@ -69,7 +69,9 @@ export function dressFlightUniform(T, model, B, card) {
         for (let e = 0; e < 16; e++) mix.elements[e] += one.elements[e] * w[k];
       }
       const skinned = base.bindMatrixInverse.clone().multiply(mix).multiply(base.bindMatrix);
-      const local = base.worldToLocal(hit.point.clone().addScaledVector(from, lift)).applyMatrix4(skinned.invert());
+      const on = hit.point.clone();
+      if (depthAt) on.addScaledVector(from, depthAt(u, v) - on.clone().sub(hips).dot(from));
+      const local = base.worldToLocal(on.addScaledVector(from, lift)).applyMatrix4(skinned.invert());
       verts.push(local.x, local.y, local.z);
     }
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
@@ -92,6 +94,7 @@ export function dressFlightUniform(T, model, B, card) {
     mesh.position.copy(base.position); mesh.quaternion.copy(base.quaternion); mesh.scale.copy(base.scale);
     mesh.bind(base.skeleton, base.bindMatrix);
     mesh.updateMatrixWorld(true);
+    return mesh;
   };
   const tape = (path, width, material, lift, from = front) => {
     for (let i = 0; i < path.length - 1; i++) {
@@ -108,30 +111,52 @@ export function dressFlightUniform(T, model, B, card) {
       new T.MeshStandardMaterial({ map, transparent: true, roughness: 0.6, metalness: 0.1 }), from, lift);
   };
 
-  // The name plate is rigid: projected onto the curved chest, the lettering bent out of shape.
+  // The name tape is sewn on like every other detail. To keep the lettering straight it
+  // is cast along the cloth's own facing there, smoothed into one gentle curve (the
+  // modelled cloth is lumpy) and spaced by the length actually walked over the chest.
   const nameTag = (u, v, w, h) => {
-    const hit = surface(u, v);
-    if (!hit) return;
-    // the highest point of the cloth under the plate, so it never sinks into it
-    let depth = hit.dot(front);
-    for (const du of [-0.5, 0, 0.5]) for (const dv of [-0.5, 0, 0.5]) {
-      const point = surface(u + du * w, v + dv * h);
-      if (point) depth = Math.max(depth, point.dot(front));
+    const at3 = (du, dv) => surface(u + du, v + dv);
+    const left = at3(-w / 2, 0), right = at3(w / 2, 0), low = at3(0, -h), high = at3(0, h);
+    if (!left || !right || !low || !high) return;
+    const facing = right.clone().sub(left).cross(high.clone().sub(low)).normalize();
+    if (facing.dot(front) < 0) facing.negate();
+    facing.setY(0).normalize();
+    const across = up.clone().cross(facing).normalize();
+    const centre = at3(0, 0).sub(hips);
+    const cu = centre.dot(across) / size, cv = centre.y / size;
+    const depth = (x, y) => { const hit = cast(x, y, facing); return hit ? hit.point.clone().sub(hips).dot(facing) : null; };
+    // least squares for depth = a + b*x + c*y + d*x*x over the patch
+    const rows = [];
+    for (let i = 0; i <= 16; i++) for (let j = 0; j <= 4; j++) {
+      const x = (i / 16 - 0.5) * w * 1.25, y = (j / 4 - 0.5) * h, z = depth(cu + x, cv + y);
+      if (z !== null) rows.push([[1, x, y, x * x], z]);
     }
+    const m = [0, 1, 2, 3].map((i) => [0, 1, 2, 3, 4].map((j) => rows.reduce((t, [k, z]) => t + k[i] * (j < 4 ? k[j] : z), 0)));
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) { const f = m[j][i] / m[i][i]; for (let k = i; k <= 4; k++) m[j][k] -= f * m[i][k]; }
+    const fit = [0, 0, 0, 0];
+    for (let i = 3; i >= 0; i--) fit[i] = (m[i][4] - fit.reduce((t, c, k) => t + (k > i ? m[i][k] * c : 0), 0)) / m[i][i];
+    const smooth = (x, y) => fit[0] + fit[1] * x + fit[2] * y + fit[3] * x * x;
+    const clear = Math.max(0, ...rows.map(([k, z]) => z - smooth(k[1], k[2]))) + 0.004 * size;
+    // equal steps along the curve, so no letter is squeezed where the chest turns away
+    const walk = [[-w * 0.75, 0]];
+    for (let i = 1; i <= 64; i++) {
+      const x = -w * 0.75 + (i / 64) * w * 1.5, [px, len] = walk[i - 1];
+      walk.push([x, len + Math.hypot((x - px) * size, smooth(x, 0) - smooth(px, 0))]);
+    }
+    const lengthAt = (x) => { const i = walk.findIndex(([px]) => px >= x); const [a0, l0] = walk[Math.max(0, i - 1)], [a1, l1] = walk[Math.max(0, i)]; return a1 === a0 ? l1 : l0 + (l1 - l0) * (x - a0) / (a1 - a0); };
+    const xAt = (len) => { const i = walk.findIndex(([, l]) => l >= len); const [a0, l0] = walk[Math.max(0, i - 1)], [a1, l1] = walk[Math.max(0, i)]; return l1 === l0 ? a1 : a0 + (a1 - a0) * (len - l0) / (l1 - l0); };
+    const middle = lengthAt(0);
     const map = card(512, Math.round(512 * h / w), (c, W, H) => {
       c.fillStyle = '#cfd6e2'; c.fillRect(0, 0, W, H);
       c.fillStyle = '#10152a'; c.fillRect(10, 10, W - 20, H - 20);
-      c.fillStyle = '#ffffff'; c.font = `700 ${H * 0.6}px "Arial", "Liberation Sans", sans-serif`;
+      c.fillStyle = '#ffffff'; c.font = `700 ${H * 0.62}px "Arial", "Liberation Sans", sans-serif`;
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SOPHIA', W / 2, H / 2 + 3, W - 44);
     });
     map.anisotropy = 8;
-    const edge = silver, face = new T.MeshBasicMaterial({ map, color: 0xdddddd });
-    const plate = new T.Mesh(new T.BoxGeometry(w * size, h * size, size * 0.025), [edge, edge, edge, edge, face, edge]);
-    plate.name = 'name-tag';
-    plate.position.copy(hit).addScaledVector(front, depth - hit.dot(front) + size * 0.012);
-    plate.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side, up, front));
-    model.attach(plate);
-    B.Spine2.attach(plate);
+    const tape_ = lay(32, 6, (s, t) => [cu + xAt(middle + (s - 0.5) * w * size), cv + (t - 0.5) * h, s, t],
+      new T.MeshStandardMaterial({ map, roughness: 0.7, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.25 }),
+      facing, 0, (x, y) => smooth(x - cu, y - cv) + clear);
+    tape_.name = 'name-tag';
   };
 
   // the metal collar, measured on the cloth just under the chin
@@ -163,7 +188,7 @@ export function dressFlightUniform(T, model, B, card) {
     c.fillStyle = '#18213f'; c.beginPath(); c.arc(m, m, m - 22, 0, 7); c.fill();
     c.fillStyle = '#8fe0e8'; c.beginPath(); c.moveTo(m, w * 0.2); c.lineTo(w * 0.76, w * 0.74); c.lineTo(m, w * 0.6); c.lineTo(w * 0.24, w * 0.74); c.closePath(); c.fill();
   });
-  nameTag(0.2, 0.66, 0.29, 0.11);
+  nameTag(0.175, 0.665, 0.25, 0.095);
   for (const [u, v, tint] of [[-0.2, 0.38, '#8a93a6'], [0.2, 0.36, '#c8423f']]) badge(u, v, 0.15, 0.15, (c, w) => {
     const m = w / 2;
     for (const [r, f] of [[m - 4, '#cfd6e2'], [m * 0.68, '#232839'], [m * 0.36, tint]]) { c.fillStyle = f; c.beginPath(); c.arc(m, m, r, 0, 7); c.fill(); }
@@ -183,57 +208,43 @@ export function dressFlightUniform(T, model, B, card) {
 }
 
 // The astronaut kit was simplified so far that her forehead star became a lumpy shard.
-// It is replaced by a clean four-point star laid on the forehead and carried by the head.
-export function fixForeheadStar(T, model, B) {
+// The complete star of the canonical mascot (large point, centre light, the small
+// sparkles above and below) takes its place, pressed onto this head and carried by it.
+export function fixForeheadStar(T, model, B, mascot) {
   model.updateMatrixWorld(true);
-  let old = null;
+  let old = null, original = null;
   const skin = [];
   model.traverse((mesh) => {
     if (!mesh.isSkinnedMesh) return;
     if (/ForeheadStar/i.test(mesh.material.name)) old = mesh;
     else if (/^tripo_mesh/.test(mesh.name)) skin.push(mesh);
   });
-  if (!old) return null;
+  mascot?.traverse((mesh) => { if (mesh.isSkinnedMesh && /ForeheadStar/i.test(mesh.material.name)) original = mesh; });
+  if (!old || !original) return null;
   old.skeleton.update();
-  const box = new T.Box3(), p = new T.Vector3();
-  for (let i = 0; i < old.geometry.attributes.position.count; i++) box.expandByPoint(old.getVertexPosition(i, p).applyMatrix4(old.matrixWorld));
-  const centre = box.getCenter(new T.Vector3()), extent = box.getSize(new T.Vector3());
   const at = (bone) => B[bone].getWorldPosition(new T.Vector3());
-  const up = new T.Vector3(0, 1, 0);
   const front = at('LeftToeBase').sub(at('LeftFoot')).setY(0).normalize();
-  const side = up.clone().cross(front).normalize();
-  const radius = extent.y * 0.62;
   const trace = surfaceCaster(T, skin);
-  const lay = (x, y, lift) => {
-    const target = centre.clone().addScaledVector(side, x * radius).addScaledVector(up, y * radius);
-    const hit = trace(target.clone().addScaledVector(front, 2), front.clone().negate());
-    return (hit?.point ?? target).addScaledVector(front, lift);
-  };
-  // a diamond with gently hollow sides, a little taller than wide
-  const corners = [[0, 1], [0.86, 0], [0, -1], [-0.86, 0]];
-  const outline = corners.flatMap(([x, y], i) => {
-    const [nx, ny] = corners[(i + 1) % 4];
-    return [0, 1, 2, 3].map((k) => {
-      const t = k / 4, pinch = 1 - 0.22 * Math.sin(Math.PI * t);
-      return [(x + (nx - x) * t) * pinch, (y + (ny - y) * t) * pinch];
-    });
+  // both rigs share the head bone, so a point relative to it lands on the same spot
+  const head = original.skeleton.bones.findIndex((bone) => /Head$/.test(bone.name));
+  const local = original.skeleton.boneInverses[head].clone().multiply(original.bindMatrix);
+  const source = original.geometry.attributes.position;
+  const points = Array.from({ length: source.count }, (_, i) => {
+    const point = new T.Vector3().fromBufferAttribute(source, i).applyMatrix4(local).applyMatrix4(B.Head.matrixWorld);
+    const hit = trace(point.clone().addScaledVector(front, 2), front.clone().negate());
+    return (hit?.point ?? point).addScaledVector(front, 0.006);
   });
-  const rings = 4, points = [lay(0, 0, 0.016)];
-  for (let r = 1; r <= rings; r++) for (const [x, y] of outline) points.push(lay(x * r / rings, y * r / rings, 0.016 - 0.008 * r / rings));
-  const index = [], n = outline.length;
-  for (let k = 0; k < n; k++) index.push(0, 1 + k, 1 + (k + 1) % n);
-  for (let r = 1; r < rings; r++) for (let k = 0; k < n; k++) {
-    const a = 1 + (r - 1) * n + k, b = 1 + (r - 1) * n + (k + 1) % n, c = a + n, d = b + n;
-    index.push(a, c, b, b, c, d);
-  }
   const geometry = new T.BufferGeometry().setFromPoints(points);
-  geometry.setIndex(index);
+  geometry.setAttribute('uv', original.geometry.attributes.uv.clone());
+  geometry.setIndex(original.geometry.index?.clone() ?? null);
   geometry.computeVertexNormals();
-  const star = new T.Mesh(geometry, new T.MeshStandardMaterial({ color: 0xf0bd55, emissive: 0xc98a2b, emissiveIntensity: 0.45, roughness: 0.4, metalness: 0.25, side: T.DoubleSide }));
+  const material = original.material.clone();
+  material.side = T.DoubleSide;
+  const star = new T.Mesh(geometry, material);
   star.name = 'forehead-star';
   star.frustumCulled = false;
   old.visible = false;
-  model.attach(star);
+  model.attach(star); // the points are in world space; attach keeps them there
   B.Head.attach(star);
   return star;
 }
