@@ -5,7 +5,7 @@ import rocketData from "../assets/eclipse-runner.glb";
 import astroData from "../assets/sophia-astronaut.glb";
 import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
 import {closeFlightSuit} from "./flight-suit.mjs";
-import {buildAscent,FLY,ORBIT,LEAVE,SATURN_AT,DOT,WRITE,DONE} from "./ascent.js";
+import {buildAscent,FLY,CABIN,ORBIT,LEAVE,SATURN_AT,DOT,WRITE,DONE} from "./ascent.js";
 import {clone as cloneRig} from "three/addons/utils/SkeletonUtils.js";
 import {dressFlightUniform, fixForeheadStar, CLOTH} from "./flight-uniform.mjs";
 import {buildHelmetBubble} from "./helmet-bubble.mjs";
@@ -630,7 +630,7 @@ function addSuit(name,model,nylon){
     if(o.isBone){ rig.B[o.name.replace(/^mixamorig:?/,"")]=o; rig.rest.set(o,o.quaternion.clone()); } });
   model.scale.setScalar(K); const holder=new T.Group(); holder.add(model); fox.add(holder); const keep=[fox.position.clone(),fox.rotation.clone()]; fox.position.set(0,0,0); fox.rotation.set(0,0,0); fox.updateMatrixWorld(true);
   const bb=new T.Box3().setFromObject(model,true); model.position.y=-bb.min.y; fox.updateMatrixWorld(true); const hips=wp(rig.B.Hips); model.position.x-=hips.x; model.position.z-=hips.z;
-  model.updateMatrixWorld(true); if(name==="flight"){ dressFlightUniform(T,model,rig.B,card); rig.helmet=buildHelmetBubble(T,model,rig.B); } fixForeheadStar(T,model,rig.B);
+  model.updateMatrixWorld(true); if(name==="flight"){ dressFlightUniform(T,model,rig.B,card); rig.helmet=buildHelmetBubble(T,model,rig.B); } fixForeheadStar(T,model,rig.B,RIG.mascot.model);
   model.visible=false; RIG[name]=rig; fox.position.copy(keep[0]); fox.rotation.copy(keep[1]);
 }
 function face(w){ const shut=clamp(((w.Blink_Both||0)-0.2)/0.6); w={...w,Blink_Both:shut}; for(const k in w) if(k!=="Blink_Both") w[k]*=1-shut;
@@ -657,7 +657,7 @@ function reach(chain,end,target,weight){
   for(let n=0;n<10;n++) for(const b of chain){const o=wp(b),a=wp(end).sub(o).normalize(),c=target.clone().sub(o).normalize(); turn(b,new T.Quaternion().setFromUnitVectors(a,c));}
   chain.forEach((b,i)=>{b.quaternion.slerpQuaternions(start[i],b.quaternion.clone(),weight);}); chain[chain.length-1].updateMatrixWorld(true);
 }
-function pose({x,z,h,phase=0,gait=0,hold=0,look=0,sit=0,time=0,mood={},wave=0,slump=0,lift=0,lie=0,ground=0,scratch=0,spread=0,kneel=0,brace=0,contact=0,grip=null}){
+function pose({x,z,h,phase=0,gait=0,hold=0,look=0,sit=0,time=0,mood={},wave=0,slump=0,lift=0,lie=0,ground=0,scratch=0,spread=0,brace=0,contact=0,grip=null}){
   if(!ready) return;
   face({...mood, Blink_Both:Math.max(mood.Blink_Both||0,1-Math.abs((time%3.7)-3.5)/0.09)});
   rest.forEach((q,b)=>b.quaternion.copy(q)); body.visible=false;
@@ -697,17 +697,81 @@ function pose({x,z,h,phase=0,gait=0,hold=0,look=0,sit=0,time=0,mood={},wave=0,sl
     ["TailBase","Tail_01","Tail_02","Tail_03"].forEach((n,i)=>spin(B["POC_"+n],up,(i?0.34:0.8)*lie)); }
   if(scratch>0){ const head=wp(B.Head), rub=Math.sin(time*24)*0.03;
     reach([B.RightForeArm,B.RightArm],B.RightHand,head.clone().addScaledVector(right,0.27).addScaledVector(up,0.17+rub).addScaledVector(fwd,0.07),scratch); spin(B.Head,fwd,0.24*scratch); spin(B.Head,right,(0.06+rub)*scratch); }
-  if(kneel>0){ // one foot planted, the other knee down
-    spin(B.LeftUpLeg,right,1.45*kneel); spin(B.LeftLeg,right,-1.5*kneel); spin(B.RightUpLeg,right,0.1*kneel); spin(B.RightLeg,right,-1.5*kneel);
-    spin(B.Spine1,right,-0.22*kneel); spin(B.POC_TailBase,up,1.1*kneel); }
   spin(B.POC_TailBase,right,-0.7*sit); // tail resting up over the seat
   ["TailBase","Tail_01","Tail_02","Tail_03","Tail_04"].forEach((n,i)=>spin(B["POC_"+n],up,Math.sin(time*1.6-i*0.6+phase*0.3)*(0.05+0.03*gait)));
   if(ground>0){ fox.position.y=T.MathUtils.lerp(fox.position.y,(fox.position.y-y0)+y0+REST.sit,ground); }
   if(lie>0){ fox.rotateZ(lie*1.42); fox.position.y=T.MathUtils.lerp(fox.position.y,REST.lie+lift,lie); fox.updateMatrixWorld(true);
     const hips=wp(B.Hips); fox.position.x+=(x-hips.x)*lie; fox.position.z+=(z-hips.z)*lie; }
   if(contact>0){ fox.position.y-=lowest()*contact; fox.updateMatrixWorld(true); } // her weight stays on the floor
-  if(brace>0&&grip) reach([B.RightForeArm,B.RightArm],B.RightHand,grip,brace); // and a paw on the block
+  if(brace>0&&grip) reach([B.RightForeArm,B.RightArm],B.RightHand,grip,brace); // and a paw pushing or holding on
   fox.updateMatrixWorld(true); r.shadowMap.needsUpdate=true;
+}
+// Getting up with no help: feet planted and hands on the floor, solved every frame so
+// nothing slides. Heights are metres above the floor; z is how far forward.
+let sitKey=null;
+const soleLift=()=>REST.floor??0;
+function sitting(){ // where the seated pose leaves hips, feet and hands
+  if(sitKey) return sitKey;
+  pose({x:0,z:0,h:pi,ground:1,contact:1});
+  sitKey={hips:wp(B.Hips),feet:[wp(B.RightFoot),wp(B.LeftFoot)],hands:[wp(B.RightHand),wp(B.LeftHand)],turns:[wq(B.RightFoot),wq(B.LeftFoot)]};
+  return sitKey;
+}
+function getUp(k,time,look){
+  const sit=sitting();
+  rest.forEach((q,b)=>b.quaternion.copy(q));
+  const up=V(0,1,0), fwd=V(0,0,1), right=V(-1,0,0);
+  fox.position.set(0,0,0); fox.rotation.set(0,0,0); fox.updateMatrixWorld(true);
+  const hips0=wp(B.Hips), stand=[wp(B.RightFoot),wp(B.LeftFoot)], standTurn=[wq(B.RightFoot),wq(B.LeftFoot)], sole=soleLift();
+  const H=hips0.y-sole;
+  // k, hips height, hips forward, feet forward, torso lean, hands: where they go
+  const keys=[
+    [0,    sit.hips.y, sit.hips.z, sit.feet[0].z, 0.1,  "sit"],
+    [0.24, sit.hips.y+0.02, 0.0,  0.14, 0.85, "floor"],
+    [0.46, 0.25,      0.03,       0.07, 1.32, "floor"],
+    [0.70, 0.31,      0.02,       0.05, 0.75, "knees"],
+    [0.89, H+0.012,   0.05,       0.04, -0.07,"side"],
+    [1,    H,         0.05,       0.04, 0,    "side"],
+  ];
+  let i=1; while(i<keys.length-1&&k>keys[i][0]) i++;
+  const a=keys[i-1], b=keys[i], f=ease((k-a[0])/(b[0]-a[0])), mix=(n)=>a[n]+(b[n]-a[n])*f;
+  const effort=span(k,0.3,0.45)*(1-span(k,0.7,0.85)), shake=reduced?0:Math.sin(time*37)*0.0035*effort;
+  const lean=mix(4);
+  fox.position.set(0,mix(1)-hips0.y+shake,mix(2)-hips0.z); fox.updateMatrixWorld(true);
+  spin(B.Spine,right,-lean*0.45); spin(B.Spine1,right,-lean*0.55);
+  spin(B.Neck,right,lean*0.35); spin(B.Head,right,lean*0.4);
+  const plant=span(k,0,0.24);
+  [["Right",0],["Left",1]].forEach(([name,n])=>{
+    const foot=B[name+"Foot"], side=n?1:-1;
+    const target=V(T.MathUtils.lerp(sit.feet[n].x,stand[n].x*1.08,plant), T.MathUtils.lerp(sit.feet[n].y,stand[n].y-sole,plant), mix(3));
+    spin(B[name+"UpLeg"],right,1.0); spin(B[name+"Leg"],right,-1.2);
+    reach([B[name+"Leg"],B[name+"UpLeg"]],foot,target,1);
+    const want=sit.turns[n].clone().slerp(standTurn[n],plant); turn(foot,want.multiply(wq(foot).invert()));
+  });
+  [["Right",0],["Left",1]].forEach(([name,n])=>{
+    const side=n?1:-1, shoulder=B[name+"Arm"], hand=B[name+"Hand"];
+    const at=(kind)=>{
+      if(kind==="sit") return sit.hands[n].clone();
+      if(kind==="floor") return V(side*0.15,0.045,0.28);
+      if(kind==="knees") return wp(B[name+"Leg"]).addScaledVector(fwd,0.05).addScaledVector(up,0.035).addScaledVector(right,-side*0.02);
+      return wp(shoulder).addScaledVector(up,-0.3).addScaledVector(right,-side*0.13).addScaledVector(fwd,0.03);
+    };
+    const target=at(a[5]).lerp(at(b[5]),f);
+    reach([B[name+"ForeArm"],shoulder],hand,target,1);
+  });
+  spin(B.Neck,up,look*0.3); spin(B.Head,up,look*0.62);
+  spin(B.POC_TailBase,up,1.1*(1-span(k,0.45,0.85)));
+  ["TailBase","Tail_01","Tail_02","Tail_03","Tail_04"].forEach((n,j)=>spin(B["POC_"+n],up,Math.sin(time*1.6-j*0.6)*0.05));
+  fox.updateMatrixWorld(true);
+}
+// The same moment blended from the seated pose, so the hand-over does not jump.
+function rise(args,k){
+  pose(args);
+  if(k<=0) return;
+  const bones=[...rest.keys()], before=bones.map((b)=>b.quaternion.clone()), place=fox.position.clone(), facing=fox.quaternion.clone();
+  getUp(k,args.time,args.look);
+  const w=span(k,0,0.14);
+  if(w<1){ bones.forEach((b,i)=>b.quaternion.slerpQuaternions(before[i],b.quaternion.clone(),w)); fox.position.lerpVectors(place,fox.position.clone(),w); fox.quaternion.slerpQuaternions(facing,fox.quaternion.clone(),w); fox.updateMatrixWorld(true); }
+  r.shadowMap.needsUpdate=true;
 }
 const REST={sit:0,lie:0}, y0=0; // how far to move her so the resting body touches the ground
 // A few thousand body vertices stand in for the whole mesh: skinning all of them on
@@ -730,7 +794,8 @@ function lowest(){ const v=new T.Vector3(), ys=[]; fox.updateMatrixWorld(true);
   ys.sort((a,b)=>a-b); return ys[Math.floor(ys.length*0.008)]||0; }
 function calibrate(){ const vis=fox.visible; fox.visible=true;
   REST.sit=0; pose({x:0,z:0,h:pi,ground:1}); REST.sit=-lowest(); 
-  REST.lie=0; pose({x:0,z:0,h:pi,lie:1}); REST.lie=-lowest(); fox.visible=vis; }
+  REST.lie=0; pose({x:0,z:0,h:pi,lie:1}); REST.lie=-lowest();
+  pose({x:0,z:0,h:pi}); REST.floor=lowest(); sitKey=null; fox.visible=vis; }
 
 // ---------- state ----------
 const ring=mesh(new T.RingGeometry(0.27,0.34,48),flat(0xffc357,{transparent:true,opacity:0.8,depthWrite:false}),0,0.012,0); ring.rotation.x=-pi/2; ring.visible=false;
@@ -771,15 +836,19 @@ function output(){
 }
 // A new caption flies in letter by letter from the right and lands in the centre.
 // Screen readers get the whole line; the loose letters are decoration.
+// which voice each line speaks in; the rest keep the cartoon lettering
+const VOICES={deja:"whisper",think:"whisper",crumple:"whisper",intro:"whisper",stands:"whisper",lead:"whisper",prof:"whisper",head:"ache",what:"alarm",where:"drift",bird:"glam",dot:"dot",window:"junni",orbit:"junni",journey:"junni",scene1:"junni",scene2:"junni"};
+// A word between asterisks takes the accent colour.
 function writeCaption(el,text){
   if(el.dataset.line===text) return; el.dataset.line=text;
+  el.dataset.voice=VOICES[Object.keys(VOICES).find((k)=>L[k]===text)]??"toon";
   const span=(cls,content="")=>{ const s=document.createElement("span"); s.className=cls; s.textContent=content; return s; };
   const art=span("art"); art.setAttribute("aria-hidden","true");
-  const step=Math.min(28,650/Math.max(1,text.length)); let n=0;
+  const step=Math.min(28,650/Math.max(1,text.length)), total=text.replaceAll(" ","").length; let n=0;
   for(const word of text.split(" ").filter(Boolean)){
-    const w=span("word"); for(const letter of word){ const l=span("letter",letter); l.dataset.ch=letter; l.style.animationDelay=Math.round(n++*step)+"ms"; w.append(l); }
+    const w=span(word.startsWith("*")?"word hot":"word"); for(const letter of word.replaceAll("*","")){ const l=span("letter",letter); l.dataset.ch=letter; l.style.setProperty("--i",n); l.style.setProperty("--n",total); l.style.animationDelay=Math.round(n++*step)+"ms"; w.append(l); }
     art.append(w," "); }
-  el.replaceChildren(...(text?[span("sr",text),art]:[]));
+  el.replaceChildren(...(text?[span("sr",text.replaceAll("*","")),art]:[]));
 }
 function overlay(cap,veil=0,next=0,pale=false,alpha=1){
   $("#cap").style.opacity=alpha;
@@ -870,16 +939,15 @@ let inVoid=false;
 function stage(v){ if(v===inVoid) return; inVoid=v; const to=v===3?reading.scene:v===2?cabin:v?voidScene:scene; to.add(fox,tailLight,support,...flares); leaf.visible=v===true; if(sheet) sheet.visible=!v; }
 function renderWake(u){
   stage(true); paws.forEach((g)=>g.visible=false); body.visible=false; fox.visible=ready; rocket.visible=false;
-  const lie=1-span(u,5.6,7.6), ground=span(u,5.6,7.6)*(1-span(u,10.8,11.8)), kneel=span(u,10.8,11.8)*(1-span(u,12.5,13.7)),
-    brace=span(u,10.2,10.9)*(1-span(u,13.4,14.1)), contact=span(u,5.4,5.9)*(1-span(u,13.7,14.3)), eyes=1-span(u,2.4,3.3)+span(u,3.8,4)*(1-span(u,4.2,4.5));
-  support.position.set(-0.3,0,0.2);
-  // the block folds up only when she reaches for it, so it never cuts through her
-  const fold=span(u,9.6,10.4); support.visible=fold>0; support.scale.y=Math.max(fold,0.001);
-  const look=span(u,13.4,14.1)-span(u,14.3,15.1)*1.8+span(u,15.3,16)*0.8, sleepy=1-span(u,7.8,8.6);
-  pose({x:0,z:0,h:pi,lie,ground,kneel,brace,contact,grip:V(-0.27,BLOCK,0.19),look:look*(1-brace)+ground*Math.sin(u*1.7)*0.4*(1-sleepy),time:u,mood:{Blink_Both:clamp(Math.max(eyes,0*sleepy)),Surprised:0.7*span(u,8.4,9)*(1-span(u,10.4,11)),Curious:span(u,13,13.6),Smile:span(u,15.8,16.4)}});
+  const lie=1-span(u,5.6,7.6), ground=span(u,5.6,7.6), eyes=1-span(u,2.4,3.3)+span(u,3.8,4)*(1-span(u,4.2,4.5));
+  // one paw pushes the floor as she props herself up, then she stands on her own
+  const push=span(u,5.5,6.2)*(1-span(u,7.0,7.8)), getting=clamp((u-10)/3.9);
+  support.visible=false;
+  const look=span(u,14,14.7)-span(u,14.8,15.5)*1.8+span(u,15.7,16.3)*0.8, sleepy=1-span(u,7.8,8.6);
+  rise({x:0,z:0,h:pi,lie,ground,contact:span(u,5.4,5.9),brace:push,grip:V(-0.24,0.04,0.02),look:look+ground*Math.sin(u*1.7)*0.4*(1-sleepy)*(1-span(u,9.6,10.2)),time:u,mood:{Blink_Both:clamp(Math.max(eyes,0*sleepy)),Surprised:0.7*span(u,8.4,9)*(1-span(u,10,10.6)),Thoughtful:0.5*span(u,10,10.6)*(1-span(u,13,13.6)),Curious:span(u,13.6,14.2),Smile:span(u,15.8,16.4)}},getting);
   blinkTail(0,0);
   const k=clamp(0.95/cam.aspect,1,1.6), c=span(u,0,15); cam.fov=360/pi*Math.atan(Math.tan(42*pi/360)*k);
-  cam.position.set(-1.45+0.45*c,0.8+0.2*c,1.75+0.55*c); cam.lookAt(-0.05,0.47,0.05); // three quarters, so the block and her paw read
+  cam.position.set(-1.45+0.45*c,0.8+0.2*c,1.75+0.55*c); cam.lookAt(-0.05,0.47,0.08); // three quarters, so her paws on the floor read
   level.visible=false; lpad.group.visible=false; rocket.visible=false;
   circle(u);
   cam.updateProjectionMatrix(); r.render(voidScene,cam); clearMem();
@@ -1053,22 +1121,24 @@ function renderLaunch(u){
     rocket.position.set(PAD.x+rattle,BASE+lift,PAD.z); lpad.update(u,span(u,8.6,9.4),span(u,7.2,8.8),span(u,12,13),reduced); engines(u>8.4,u);
     const up=span(u,9.4,12.6), turn=span(u,0,9); spaceCam.fov=lens(46);
     spaceCam.position.set(PAD.x+4.6-2*turn,PAD.y+0.5,PAD.z+8+1.4*up); spaceCam.lookAt(PAD.x,PAD.y+2.3+up*4.4,PAD.z); }
-  else { engines(u<DOT,u); spaceCam.fov=lens(u<ORBIT?48:46); }
+  else { engines(u<DOT,u); spaceCam.fov=lens(u<CABIN?48:46); }
   ascent.update(u,spaceCam,reduced,lift);
   lookAround(u);
   $("#relaunch").hidden=u<FLY;
   spaceCam.updateProjectionMatrix();
   saturn.update(u<SATURN_AT||u>=DOT?0:13.5+(u-SATURN_AT)*1.0,spaceCam,spaceCam.position,V(0,0,0),0.1,reduced);
-  const memory=sampleMemoryFlight(u);
-  if(memory.interior) cabinView(u,true,memory); else if(u<WRITE) r.render(space,spaceCam); clearMem();
+  const memory=sampleMemoryFlight(u), alt=ascent.altitude(u), aboard=u>=CABIN&&u<ORBIT;
+  if(aboard) ascentCabin(u,alt.km); else if(memory.interior) cabinView(u,true,memory); else if(u<WRITE) r.render(space,spaceCam); clearMem();
   const n=$("#count"), sec=Math.floor(u-3.4); n.hidden=!(sec>=0&&sec<6); if(!n.hidden) n.textContent=5-sec;
-  const alt=ascent.altitude(u), seen=u>DOT+3&&u<WRITE-1, tag=$("#alt"); tag.hidden=memory.interior||(!alt&&!seen); if(alt) tag.textContent=L.layers[alt.layer]+" · "+alt.km.toLocaleString(lang)+" km"; else if(seen) tag.textContent=L.voyager;
-  $("#black").style.opacity=Math.max(1-span(u,0,1.4),span(u,FLY-0.7,FLY)*(1-span(u,FLY,FLY+1)),span(u,ORBIT-0.6,ORBIT)*(1-span(u,ORBIT,ORBIT+0.9)),
+  const seen=u>DOT+3&&u<WRITE-1, tag=$("#alt"); tag.hidden=memory.interior||(!alt&&!seen); tag.classList.toggle("panel",!!alt);
+  if(alt){ const km=alt.km<10?alt.km.toLocaleString(lang,{minimumFractionDigits:1,maximumFractionDigits:1}):Math.round(alt.km).toLocaleString(lang); tag.textContent=L.layers[alt.layer]+"\n"+L.altitude+"  "+km+" km"; }
+  else if(seen) tag.textContent=L.voyager;
+  $("#black").style.opacity=Math.max(1-span(u,0,1.4),span(u,FLY-0.7,FLY)*(1-span(u,FLY,FLY+1)),span(u,CABIN-0.6,CABIN)*(1-span(u,CABIN,CABIN+0.8)),span(u,ORBIT-0.6,ORBIT)*(1-span(u,ORBIT,ORBIT+0.9)),
     span(u,SATURN_AT-0.9,SATURN_AT)*(1-span(u,SATURN_AT,SATURN_AT+1.2)),span(u,DOT-1.2,DOT)*(1-span(u,DOT,DOT+1.6)),span(u,WRITE-1.4,WRITE),memory.blackout);
   writing(u);
   $("#nextbtn").hidden=mode!=="end"; $("#hint").hidden=true;
   let cap="", a=0;
-  for(const [x0,x1,key_] of [[0.8,3.2,"window"],[41,47,"orbit"],[58,63,"journey"],[DOT+2,WRITE-1,"dot"],[DONE-2,999,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
+  for(const [x0,x1,key_] of [[0.8,3.2,"window"],[ORBIT+2,ORBIT+8,"orbit"],[58,63,"journey"],[DOT+2,WRITE-1,"dot"],[DONE-2,999,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
   overlay(cap,0,0,false,a);
 }
 function leaveLaunch(){ look.yaw=look.pitch=0; look.id=null; $("#autocam").hidden=true; $("#relaunch").hidden=true; ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
@@ -1172,13 +1242,12 @@ const note=(()=>{
     ink.needsUpdate=true;
   };
 })();
-function readScene(t){
-  stage(3); useRig("flight"); strapIn();
-  const lookUp=span(t,0,0.9)*(1-span(t,1,1.8))+span(t,3,3.5)*(1-span(t,4.3,4.9))+span(t,6,6.9);
-  const lifting=span(t,4.9,5.5)*(1-span(t,5.6,6.2)), breath=reduced?0:Math.sin(t*2.2)*0.006;
-  pose({x:0,z:0,h:FACING,sit:1,time:t,mood:{Curious:span(t,3,3.5)*(1-span(t,4.3,4.9)),Smile:span(t,6.4,7.4),Thoughtful:span(t,1.4,2)*(1-span(t,3,3.4))}});
+// Strapped into the seat with the book open: shared by the reading scene and the climb.
+function seated(t,h,{lookUp,lifting=0,mood={},turn=0.3}){
+  const breath=reduced?0:Math.sin(t*2.2)*0.006;
+  pose({x:0,z:0,h,sit:1,time:t,mood});
   fox.position.y=0.2+breath; fox.updateMatrixWorld(true);
-  const h=FACING, fwd=V(-Math.sin(h),0,-Math.cos(h)), right=V(Math.cos(h),0,-Math.sin(h)), up=V(0,1,0);
+  const fwd=V(-Math.sin(h),0,-Math.cos(h)), right=V(Math.cos(h),0,-Math.sin(h)), up=V(0,1,0);
   const shoulders=wp(B.RightArm).add(wp(B.LeftArm)).multiplyScalar(0.5);
   const arm=wp(B.RightArm).distanceTo(wp(B.RightForeArm))+wp(B.RightForeArm).distanceTo(wp(B.RightHand));
   const hold=shoulders.clone().addScaledVector(fwd,arm*0.82).addScaledVector(up,-arm*1.02);
@@ -1187,13 +1256,42 @@ function readScene(t){
     const grip=hold.clone().addScaledVector(right,side*0.17).addScaledVector(up,-0.01+(side<0?lifting*0.07:0));
     reach([B[name+"ForeArm"],B[name+"Arm"]],B[name+"Hand"],grip,1); }
   reading.page.rotation.z=0.16+lifting*1.3;
-  spin(B.Neck,right,-0.2*(1-lookUp)); spin(B.Head,right,-0.3*(1-lookUp)+0.06*lookUp); spin(B.Head,up,0.3*lookUp);
+  spin(B.Neck,right,-0.2*(1-lookUp)); spin(B.Head,right,-0.3*(1-lookUp)+0.06*lookUp); spin(B.Head,up,turn*lookUp);
   blinkTail(0.15,t);
   const hips=wp(B.Hips); reading.chair.position.set(hips.x,hips.y-0.09,hips.z); reading.chair.rotation.y=h+pi;
+  return hips;
+}
+function readScene(t){
+  stage(3); useRig("flight"); strapIn(); reading.ascent(false);
+  const lookUp=span(t,0,0.9)*(1-span(t,1,1.8))+span(t,3,3.5)*(1-span(t,4.3,4.9))+span(t,6,6.9);
+  const lifting=span(t,4.9,5.5)*(1-span(t,5.6,6.2));
+  const hips=seated(t,FACING,{lookUp,lifting,mood:{Curious:span(t,3,3.5)*(1-span(t,4.3,4.9)),Smile:span(t,6.4,7.4),Thoughtful:span(t,1.4,2)*(1-span(t,3,3.4))}});
   reading.paint(t); note(t);
   const drift=reduced?0:span(t,0,FILM.read);
   const tall=cam.aspect<1; // on a phone, keep her in the middle
   lens(36); cam.position.set((tall?-0.1:0.1)+drift*0.25,1.15,2.55-drift*0.25); cam.lookAt(tall?0.14:0.55,hips.y+0.3,0);
+  cam.updateProjectionMatrix(); r.render(reading.scene,cam);
+}
+// The climb from inside: she reads, looks up when the world outside changes, and the
+// landscape does the talking. Dragging lets the viewer lean around the window.
+function ascentCabin(u,km){
+  stage(3); useRig("flight"); strapIn(); reading.ascent(true); $("#note").hidden=true; fox.visible=ready; fox.scale.setScalar(1);
+  const t=u-CABIN, at=(a,b)=>span(u,a,a+0.7)*(1-span(u,b,b+0.7));
+  const wonder=at(CABIN+0.2,CABIN+2.6)+at(22.8,25.6)+at(28,30.6)+at(33,37.4);
+  const lookUp=clamp(wonder), lifting=span(t,7.2,7.8)*(1-span(t,7.9,8.5))+span(t,12.6,13.2)*(1-span(t,13.3,13.9));
+  const hips=seated(t,pi+1.12,{lookUp,lifting,turn:-0.08,mood:{Curious:at(22.8,25.6),Surprised:0.55*at(33,35),Smile:clamp(at(28,30.6)+at(35.2,39.6)),Thoughtful:0.6*(1-lookUp)}});
+  const gaze=V(Math.cos(pi+1.12),0,-Math.sin(pi+1.12)); // chin up, eyes on the window
+  spin(B.Neck,gaze,0.12*lookUp); spin(B.Head,gaze,0.2*lookUp);
+  const turn=(p)=>Math.min(1,Math.max(0,(p-CABIN)/(ORBIT-CABIN)));
+  const sky=reading.sky, s=reduced?0:t;
+  sky.alt.value=km; sky.time.value=s; sky.climb.value=s*(1-turn(u))*0.5;
+  sky.travel.value=reduced?0:t*0.035+t*t*0.0042; // slow at first, then fast: the climb has turned sideways
+  sky.roll.value=0.1*(1-span(u,CABIN,CABIN+14)); // the horizon settles level as the ship pitches over
+  const tall=cam.aspect<1, drift=reduced?0:span(u,CABIN,ORBIT);
+  lens(36);
+  cam.position.set((tall?0.34:0.72)+drift*0.14+Math.sin(look.yaw)*0.5,(tall?1.4:1.2)-look.pitch*0.35,(tall?2.75:3.0)-drift*0.14);
+  cam.lookAt(tall?0.4:0.74,tall?1.36:hips.y+0.5,0);
+  if(!reduced) cam.position.y+=Math.sin(u*31)*0.0022*(1-span(u,CABIN,CABIN+10)); // the engines, still pushing hard
   cam.updateProjectionMatrix(); r.render(reading.scene,cam);
 }
 const along=(t,keys)=>{ let i=1; while(i<keys.length-1&&t>keys[i][0]) i++; const [a,p]=keys[i-1],[b,q]=keys[i], k=span(t,a,b); return p.map((v,n)=>v+(q[n]-v)*k); };
@@ -1459,7 +1557,7 @@ const SFX={
 function sfx(name){ if(ac&&soundOn) SFX[name](ac,master,ac.currentTime+0.01); }
 window.sfxPeak=async(name)=>{ const c=new OfflineAudioContext(1,32000*8,32000); SFX[name](c,c.destination,0); const d=(await c.startRendering()).getChannelData(0); let m=0; for(const v of d) m=Math.max(m,Math.abs(v)); return +m.toFixed(2); };
 let yayTimer=0;
-function yay(on){ clearTimeout(yayTimer); const y=$("#yay"); y.hidden=true; if(!on) return; y.textContent=on===true?"HIIIIIIIIIIII!":on; void y.offsetWidth; y.hidden=false; yayTimer=setTimeout(()=>y.hidden=true,1300); }
+function yay(on){ clearTimeout(yayTimer); const y=$("#yay"); y.hidden=true; if(!on) return; y.textContent=on===true?"HIIIIIIIIIIII!":on; y.dataset.voice=on===L.won?"won":""; void y.offsetWidth; y.hidden=false; yayTimer=setTimeout(()=>y.hidden=true,1300); }
 const clips_={};
 function clip(name,gain=1){ const b=clips_[name]; if(!ac||!soundOn||!b) return; const s=ac.createBufferSource(), g=ac.createGain(); s.buffer=b; g.gain.value=gain; s.connect(g).connect(master); s.start(); }
 const events=[];

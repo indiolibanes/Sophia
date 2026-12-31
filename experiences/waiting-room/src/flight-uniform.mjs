@@ -183,57 +183,43 @@ export function dressFlightUniform(T, model, B, card) {
 }
 
 // The astronaut kit was simplified so far that her forehead star became a lumpy shard.
-// It is replaced by a clean four-point star laid on the forehead and carried by the head.
-export function fixForeheadStar(T, model, B) {
+// The complete star of the canonical mascot (large point, centre light, the small
+// sparkles above and below) takes its place, pressed onto this head and carried by it.
+export function fixForeheadStar(T, model, B, mascot) {
   model.updateMatrixWorld(true);
-  let old = null;
+  let old = null, original = null;
   const skin = [];
   model.traverse((mesh) => {
     if (!mesh.isSkinnedMesh) return;
     if (/ForeheadStar/i.test(mesh.material.name)) old = mesh;
     else if (/^tripo_mesh/.test(mesh.name)) skin.push(mesh);
   });
-  if (!old) return null;
+  mascot?.traverse((mesh) => { if (mesh.isSkinnedMesh && /ForeheadStar/i.test(mesh.material.name)) original = mesh; });
+  if (!old || !original) return null;
   old.skeleton.update();
-  const box = new T.Box3(), p = new T.Vector3();
-  for (let i = 0; i < old.geometry.attributes.position.count; i++) box.expandByPoint(old.getVertexPosition(i, p).applyMatrix4(old.matrixWorld));
-  const centre = box.getCenter(new T.Vector3()), extent = box.getSize(new T.Vector3());
   const at = (bone) => B[bone].getWorldPosition(new T.Vector3());
-  const up = new T.Vector3(0, 1, 0);
   const front = at('LeftToeBase').sub(at('LeftFoot')).setY(0).normalize();
-  const side = up.clone().cross(front).normalize();
-  const radius = extent.y * 0.62;
   const trace = surfaceCaster(T, skin);
-  const lay = (x, y, lift) => {
-    const target = centre.clone().addScaledVector(side, x * radius).addScaledVector(up, y * radius);
-    const hit = trace(target.clone().addScaledVector(front, 2), front.clone().negate());
-    return (hit?.point ?? target).addScaledVector(front, lift);
-  };
-  // a diamond with gently hollow sides, a little taller than wide
-  const corners = [[0, 1], [0.86, 0], [0, -1], [-0.86, 0]];
-  const outline = corners.flatMap(([x, y], i) => {
-    const [nx, ny] = corners[(i + 1) % 4];
-    return [0, 1, 2, 3].map((k) => {
-      const t = k / 4, pinch = 1 - 0.22 * Math.sin(Math.PI * t);
-      return [(x + (nx - x) * t) * pinch, (y + (ny - y) * t) * pinch];
-    });
+  // both rigs share the head bone, so a point relative to it lands on the same spot
+  const head = original.skeleton.bones.findIndex((bone) => /Head$/.test(bone.name));
+  const local = original.skeleton.boneInverses[head].clone().multiply(original.bindMatrix);
+  const source = original.geometry.attributes.position;
+  const points = Array.from({ length: source.count }, (_, i) => {
+    const point = new T.Vector3().fromBufferAttribute(source, i).applyMatrix4(local).applyMatrix4(B.Head.matrixWorld);
+    const hit = trace(point.clone().addScaledVector(front, 2), front.clone().negate());
+    return (hit?.point ?? point).addScaledVector(front, 0.006);
   });
-  const rings = 4, points = [lay(0, 0, 0.016)];
-  for (let r = 1; r <= rings; r++) for (const [x, y] of outline) points.push(lay(x * r / rings, y * r / rings, 0.016 - 0.008 * r / rings));
-  const index = [], n = outline.length;
-  for (let k = 0; k < n; k++) index.push(0, 1 + k, 1 + (k + 1) % n);
-  for (let r = 1; r < rings; r++) for (let k = 0; k < n; k++) {
-    const a = 1 + (r - 1) * n + k, b = 1 + (r - 1) * n + (k + 1) % n, c = a + n, d = b + n;
-    index.push(a, c, b, b, c, d);
-  }
   const geometry = new T.BufferGeometry().setFromPoints(points);
-  geometry.setIndex(index);
+  geometry.setAttribute('uv', original.geometry.attributes.uv.clone());
+  geometry.setIndex(original.geometry.index?.clone() ?? null);
   geometry.computeVertexNormals();
-  const star = new T.Mesh(geometry, new T.MeshStandardMaterial({ color: 0xf0bd55, emissive: 0xc98a2b, emissiveIntensity: 0.45, roughness: 0.4, metalness: 0.25, side: T.DoubleSide }));
+  const material = original.material.clone();
+  material.side = T.DoubleSide;
+  const star = new T.Mesh(geometry, material);
   star.name = 'forehead-star';
   star.frustumCulled = false;
   old.visible = false;
-  model.attach(star);
+  model.attach(star); // the points are in world space; attach keeps them there
   B.Head.attach(star);
   return star;
 }
