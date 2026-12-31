@@ -1060,7 +1060,7 @@ function renderLaunch(u){
   spaceCam.updateProjectionMatrix();
   saturn.update(u<SATURN_AT||u>=DOT?0:13.5+(u-SATURN_AT)*1.0,spaceCam,spaceCam.position,V(0,0,0),0.1,reduced);
   const memory=sampleMemoryFlight(u);
-  if(memory.interior) cabinView(u,true,memory); else r.render(space,spaceCam); clearMem();
+  if(memory.interior) cabinView(u,true,memory); else if(u<WRITE) r.render(space,spaceCam); clearMem();
   const n=$("#count"), sec=Math.floor(u-3.4); n.hidden=!(sec>=0&&sec<6); if(!n.hidden) n.textContent=5-sec;
   const alt=ascent.altitude(u), seen=u>DOT+3&&u<WRITE-1, tag=$("#alt"); tag.hidden=memory.interior||(!alt&&!seen); if(alt) tag.textContent=L.layers[alt.layer]+" · "+alt.km.toLocaleString(lang)+" km"; else if(seen) tag.textContent=L.voyager;
   $("#black").style.opacity=Math.max(1-span(u,0,1.4),span(u,FLY-0.7,FLY)*(1-span(u,FLY,FLY+1)),span(u,ORBIT-0.6,ORBIT)*(1-span(u,ORBIT,ORBIT+0.9)),
@@ -1097,6 +1097,14 @@ const pen=(()=>{
       const x=(i/4)%(w*2), y=Math.floor(i/4/(w*2)); x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
     if(x1>=0) c.putImageData(image,0,0,x0,y0,x1-x0+1,y1-y0+1);
   }
+  // brightness and shadow are painted once: filtering every frame stutters on phones
+  let glove=null;
+  function dress(){
+    glove=document.createElement("canvas"); glove.width=hand.naturalWidth+80; glove.height=hand.naturalHeight+80; const g=glove.getContext("2d");
+    g.filter="brightness(1.3)"; g.shadowColor="#000a"; g.shadowBlur=28; g.shadowOffsetX=18; g.shadowOffsetY=24; g.drawImage(hand,40,40);
+  }
+  // the hand glides over pen lifts, and the camera follows a much calmer line
+  const mean=(p,span,n)=>{ let x=0, y=0; for(let k=-n;k<=n;k++){ const q=at(p+k*span/n); x+=q[0]; y+=q[1]; } return [x/(2*n+1),y/(2*n+1)]; };
   // the nib at a given moment, in fractions of the title
   function at(p){
     const k=clamp(p,0,1)*(path.length-1), i=Math.min(path.length-2,Math.floor(k)), f=k-i;
@@ -1104,34 +1112,29 @@ const pen=(()=>{
   }
   // The fingers follow every loop; the forearm only follows the drift of the line,
   // turning about an elbow that stays below and to the right, off the screen.
-  function move(p,enter,leaving){
-    const lens=el.querySelector(".lens"); armCanvas.hidden=leaving>=1||reduced; lens.hidden=armCanvas.hidden;
-    if(armCanvas.hidden||!hand.naturalWidth){ canvas.style.transform=""; return; }
+  function move(p,enter,leaving,pull){
+    const lens=el.querySelector(".lens"), gone=ease(leaving); armCanvas.hidden=leaving>=1||reduced; lens.hidden=reduced;
+    if(reduced||!hand.naturalWidth){ canvas.style.transform=""; return; }
+    if(!glove) dress();
     const view=vp.getBoundingClientRect(), box=el.getBoundingClientRect(), W=view.width, H=view.height, ratio=Math.min(2,devicePixelRatio||1);
     if(armCanvas.width!==Math.round(W*ratio)||armCanvas.height!==Math.round(H*ratio)){ armCanvas.width=Math.round(W*ratio); armCanvas.height=Math.round(H*ratio); }
-    Object.assign(armCanvas.style,{left:`${view.left-box.left}px`,top:`${view.top-box.top}px`,width:`${W}px`,height:`${H}px`,opacity:1});
-    a.setTransform(ratio,0,0,ratio,0,0); a.clearRect(0,0,W,H);
-    Object.assign(lens.style,{left:armCanvas.style.left,top:armCanvas.style.top,width:`${W}px`,height:`${H}px`,opacity:1-ease(leaving)});
+    const frame={left:`${view.left-box.left}px`,top:`${view.top-box.top}px`,width:`${W}px`,height:`${H}px`};
+    Object.assign(armCanvas.style,frame); Object.assign(lens.style,frame,{opacity:1-ease(pull)});
     const tw=box.width, th=canvas.clientHeight, s=tw*0.42/(1550*art);
-    const [x,y]=at(p); let drift=0; for(let n=-8;n<=8;n++) drift+=at(p+n*0.012)[0]/17;
-    const travel=Math.hypot((at(p+0.004)[0]-at(p-0.004)[0])*tw,(at(p+0.004)[1]-at(p-0.004)[1])*th);
-    const lift=clamp((travel-tw*0.02)/(tw*0.03),0,1)*tw*0.008;
-    const away=ease(leaving), arrive=1-ease(enter);
-    const turn=(2+19*drift+(y-0.5)*4-arrive*10+away*12)*pi/180;
-    // A long lens stays close on the nib and the letters, then pulls back to the whole line.
-    let fx=0; for(let n=-5;n<=5;n++) fx+=at(p+n*0.006)[0]/11;
-    const open=ease(leaving), zoom=1+(clamp(W/(tw*0.42),1.8,3)-1)*(1-open);
-    const left=box.left-view.left, top=box.top-view.top, cx=W*(0.62-0.12*open), cy=H*0.46;
-    const lookX=(left+fx*tw)*(1-open)+cx*open, lookY=(top+(0.5+(y-0.5)*0.3)*th)*(1-open)+cy*open;
+    // One slow, even pull-back. Zoom eases in ratios so it never seems to jump.
+    const near=clamp(W/(tw*0.5),1.6,2.2), zoom=Math.pow(near,1-pull*pull*(3-2*pull)), held=(zoom-1)/(near-1);
+    const left=box.left-view.left, top=box.top-view.top, cx=W*(0.5+0.1*held), cy=H*(0.5-0.04*held);
+    const lookX=(left+mean(p,0.11,24)[0]*tw)*held+cx*(1-held), lookY=(top+th/2)*held+cy*(1-held);
     canvas.style.transformOrigin="0 0";
     canvas.style.transform=`translate(${cx-left+zoom*(left-lookX)}px,${cy-top+zoom*(top-lookY)}px) scale(${zoom})`;
+    if(armCanvas.hidden) return;
+    a.setTransform(ratio,0,0,ratio,0,0); a.clearRect(0,0,W,H);
+    const [x,y]=mean(p,0.007,4), [drift,level]=mean(p,0.09,12), arrive=1-ease(enter);
+    const turn=(2+19*drift+(level-0.5)*4-arrive*10+gone*12)*pi/180;
     a.translate(cx,cy); a.scale(zoom,zoom); a.translate(-lookX,-lookY);
-    a.translate(box.left-view.left+x*tw-lift*0.4+(arrive*0.35+away*0.55)*tw, box.top-view.top+y*th-lift+(arrive*0.5+away*0.7)*tw);
+    a.translate(left+x*tw+(arrive*0.35+gone*0.55)*tw, top+y*th+(arrive*0.5+gone*0.7)*tw);
     a.rotate(turn);
-    a.shadowColor="#000a"; a.shadowBlur=14+lift*3; a.shadowOffsetX=9+lift; a.shadowOffsetY=12+lift*1.5;
-    a.filter="brightness(1.3)";
-    a.drawImage(hand,-nib[0]*s,-nib[1]*s,hand.naturalWidth*s,hand.naturalHeight*s);
-    a.filter="none";
+    a.drawImage(glove,-(nib[0]+40)*s,-(nib[1]+40)*s,glove.width*s,glove.height*s);
   }
   return {paint,move};
 })();
@@ -1139,7 +1142,7 @@ function writing(u){
   const el=$("#letters"); el.hidden=u<WRITE; if(el.hidden) return;
   // linear: the stroke data already sets the pace of the pen
   const p=reduced?1:clamp((u-WRITE-0.8)/8.2);
-  pen.paint(p); pen.move(p,clamp((u-WRITE)/0.9),clamp((u-WRITE-9)/0.95));
+  pen.paint(p); pen.move(p,clamp((u-WRITE)/0.9),clamp((u-WRITE-9)/0.95),clamp((u-WRITE-4.8)/5.1));
 }
 
 // ---------- the two film scenes ----------
