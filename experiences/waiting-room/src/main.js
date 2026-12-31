@@ -5,7 +5,8 @@ import rocketData from "../assets/eclipse-runner.glb";
 import astroData from "../assets/sophia-astronaut.glb";
 import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
 import {closeFlightSuit} from "./flight-suit.mjs";
-import {buildAscent,FLY,CABIN,ORBIT,LEAVE,SATURN_AT,DOT,WRITE,DONE} from "./ascent.js";
+import {buildAscent,FLY,CABIN,ORBIT,LEAVE,SATURN_AT,DOT,GATE,WRITE,DONE} from "./ascent.js";
+import {buildDream,DREAM} from "./dream.js";
 import {clone as cloneRig} from "three/addons/utils/SkeletonUtils.js";
 import {dressFlightUniform, fixForeheadStar, CLOTH} from "./flight-uniform.mjs";
 import {buildHelmetBubble} from "./helmet-bubble.mjs";
@@ -936,7 +937,7 @@ const leaf=new T.Group(); voidScene.add(leaf); leaf.visible=false;
   const m=new T.Mesh(geo,new T.MeshLambertMaterial({color:0xe9e2cc,flatShading:true,side:T.DoubleSide})); m.rotation.x=-pi/2; m.position.y=-0.04; leaf.add(m); }
 const island=leaf.clone(); island.visible=false; scene.add(island); // the last scrap of floor under her
 let inVoid=false;
-function stage(v){ if(v===inVoid) return; inVoid=v; const to=v===3?reading.scene:v===2?cabin:v?voidScene:scene; to.add(fox,tailLight,support,...flares); leaf.visible=v===true; if(sheet) sheet.visible=!v; }
+function stage(v){ if(v===inVoid) return; inVoid=v; const to=v===4?dream.scene:v===3?reading.scene:v===2?cabin:v?voidScene:scene; to.add(fox,tailLight,support,...flares); leaf.visible=v===true; if(sheet) sheet.visible=!v; }
 function renderWake(u){
   stage(true); paws.forEach((g)=>g.visible=false); body.visible=false; fox.visible=ready; rocket.visible=false;
   const lie=1-span(u,5.6,7.6), ground=span(u,5.6,7.6), eyes=1-span(u,2.4,3.3)+span(u,3.8,4)*(1-span(u,4.2,4.5));
@@ -1075,6 +1076,7 @@ const spaceCam=new T.PerspectiveCamera(50,1,0.1,900);
 const skyLight=new T.HemisphereLight(0x6f86c9,0x07070d,0.9); space.add(skyLight);
 const rim=new T.DirectionalLight(0xffd9a0,2.2); rim.position.set(-6,3,2); space.add(rim);
 const celestial=buildCelestial(T,space);
+const dream=buildDream(T,{card});
 const night=new T.BufferGeometry(); night.setAttribute("position",new T.Float32BufferAttribute(Array.from({length:900},()=>{const a=rnd()*pi*2, y=rnd()*2-1, q=Math.sqrt(1-y*y); return [Math.cos(a)*q*300,y*300,Math.sin(a)*q*300];}).flat(),3));
 const nightStars=new T.Points(night,new T.PointsMaterial({color:0x9fb0d8,size:1.3,sizeAttenuation:false})); space.add(nightStars);
 const earth=new T.Group(); space.add(earth);
@@ -1123,6 +1125,8 @@ function renderLaunch(u){
     const up=span(u,9.4,12.6), turn=span(u,0,9); spaceCam.fov=lens(46);
     spaceCam.position.set(PAD.x+4.6-2*turn,PAD.y+0.5,PAD.z+8+1.4*up); spaceCam.lookAt(PAD.x,PAD.y+2.3+up*4.4,PAD.z); }
   else { engines(u<DOT,u); spaceCam.fov=lens(u<CABIN?48:46); }
+  const dreaming=u>=GATE&&u<WRITE;
+  if(!dreaming) cam.up.set(0,1,0);
   ascent.update(u,spaceCam,reduced,lift);
   lookAround(u);
   $("#relaunch").hidden=u<FLY;
@@ -1132,21 +1136,40 @@ function renderLaunch(u){
   const memory=sampleMemoryFlight(u), alt=ascent.altitude(u), aboard=u>=CABIN&&u<ORBIT;
   if(!aboard&&wasAboard) look.yaw=look.pitch=0; // back outside, the composed view returns
   wasAboard=aboard;
-  if(aboard) ascentCabin(u,alt.km); else if(memory.interior) cabinView(u,true,memory); else if(u<WRITE) r.render(space,spaceCam); clearMem();
+  if(dreaming) renderDream(u-GATE); else if(aboard) ascentCabin(u,alt.km); else if(memory.interior) cabinView(u,true,memory); else if(u<WRITE) r.render(space,spaceCam); clearMem();
   const n=$("#count"), sec=Math.floor(u-3.4); n.hidden=!(sec>=0&&sec<6); if(!n.hidden) n.textContent=5-sec;
-  const seen=u>DOT+3&&u<WRITE-1, tag=$("#alt"); tag.hidden=memory.interior||(!alt&&!seen&&passing===null); tag.classList.toggle("panel",!!alt||passing!==null);
+  const seen=u>DOT+3&&u<GATE-0.5, tag=$("#alt"); tag.hidden=memory.interior||(!alt&&!seen&&passing===null); tag.classList.toggle("panel",!!alt||passing!==null);
   if(alt){ const km=alt.km<10?alt.km.toLocaleString(lang,{minimumFractionDigits:1,maximumFractionDigits:1}):Math.round(alt.km).toLocaleString(lang); tag.textContent=L.layers[alt.layer]+"\n"+L.altitude+"  "+km+" km"; }
   else if(passing!==null) tag.textContent=L.bodies[passing];
   else if(seen) tag.textContent=L.voyager;
   $("#black").style.opacity=Math.max(1-span(u,0,1.4),span(u,FLY-0.7,FLY)*(1-span(u,FLY,FLY+1)),span(u,CABIN-0.6,CABIN)*(1-span(u,CABIN,CABIN+0.8)),span(u,ORBIT-0.6,ORBIT)*(1-span(u,ORBIT,ORBIT+0.9)),
-    span(u,SATURN_AT-0.9,SATURN_AT)*(1-span(u,SATURN_AT,SATURN_AT+1.2)),span(u,DOT-1.2,DOT)*(1-span(u,DOT,DOT+1.6)),span(u,WRITE-1.4,WRITE),memory.blackout);
+    span(u,SATURN_AT-0.9,SATURN_AT)*(1-span(u,SATURN_AT,SATURN_AT+1.2)),span(u,DOT-1.2,DOT)*(1-span(u,DOT,DOT+1.6)),span(u,GATE-0.7,GATE)*(1-span(u,GATE,GATE+0.6)),span(u,GATE+DREAM.hall-0.5,GATE+DREAM.hall)*(1-span(u,GATE+DREAM.hall,GATE+DREAM.hall+0.9)),span(u,WRITE-1.4,WRITE),memory.blackout);
   writing(u);
   $("#nextbtn").hidden=mode!=="end"; $("#hint").hidden=!(aboard&&u<CABIN+5.5); $("#hint").textContent=L.lookHint;
   let cap="", a=0;
-  for(const [x0,x1,key_] of [[0.8,3.2,"window"],[ORBIT+2,ORBIT+8,"orbit"],[58,63,"journey"],[DOT+2,WRITE-1,"dot"],[DONE-2,999,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
+  for(const [x0,x1,key_] of [[0.8,3.2,"window"],[ORBIT+2,ORBIT+8,"orbit"],[58,63,"journey"],[DOT+2,GATE-0.3,"dot"],[DONE-2,999,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
+  [[5,10],[14.5,18.5],[19.5,24.8],[26,30.8],[33.5,37.5]].forEach(([x0,x1],i)=>{ const v=line(u,GATE+x0,GATE+x1); if(v){cap=L.dream[i];a=v;} });
   overlay(cap,0,0,false,a);
 }
-function leaveLaunch(){ look.yaw=look.pitch=0; look.id=null; $("#autocam").hidden=true; $("#relaunch").hidden=true; ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
+// after the dot: the ring, the passage of hexagrams and the empty room
+function renderDream(d){
+  stage(4); const her=dream.update(d,cam,reduced,look);
+  lens(48); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  fox.visible=ready&&her.visible; useRig(her.clean?"mascot":"flight");
+  if(fox.visible){
+    const hall=d>=DREAM.hall, turned=span(d,DREAM.butterflies+2,DREAM.butterflies+3.5);
+    pose({x:her.x,z:her.z,h:pi+(hall?-0.35*turned*(1-span(d,DREAM.fish,DREAM.fish+1)):0),time:d,lift:her.y,sit:her.sit,spread:her.spread,
+      mood:hall?{Smile:0.35+0.6*turned,Blink_Both:span(d,DREAM.hall+1.5,DREAM.hall+2.2)*(1-span(d,DREAM.tails+0.2,DREAM.tails+0.8))}:{Surprised:span(d,3.3,4)*(1-span(d,6,7)),Smile:span(d,8,9)}});
+    if(her.sit>0){ const chest=V(her.x,her.y+0.5,her.z+0.24); // paws together
+      reach([B.LeftForeArm,B.LeftArm],B.LeftHand,chest.clone().add(V(0.05,0,0)),her.sit*(1-turned*0.8));
+      reach([B.RightForeArm,B.RightArm],B.RightHand,chest.clone().add(V(-0.05,0,0)),her.sit*(1-turned*0.8)); }
+    if(her.roll){ const centre=V(her.x,her.y+0.48,her.z), q=new T.Quaternion().setFromAxisAngle(V(0,0,1),her.roll);
+      fox.position.sub(centre).applyQuaternion(q).add(centre); fox.quaternion.premultiply(q); }
+    fox.updateMatrixWorld(true); blush(hall?turned*0.6:0); blinkTail(hall?0.5*span(d,DREAM.tails,DREAM.tails+2):0.25,d);
+  }
+  r.render(dream.scene,cam);
+}
+function leaveLaunch(){ cam.up.set(0,1,0); look.yaw=look.pitch=0; look.id=null; $("#autocam").hidden=true; $("#relaunch").hidden=true; ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
 // Her handwriting closes the story, stroke by stroke in the order it was written.
 // Each pixel stores when the pen reached it (red), its ink (green) and its colour (blue).
 const pen=(()=>{
@@ -1259,7 +1282,8 @@ function turnHead(target,fov){
   lens(fov+24*Math.max(away,Math.min(1,Math.abs(look.pitch))));
   cam.lookAt(dir.add(cam.position));
 }
-const aboardShip=()=>((mode==="film"||mode==="filmEnd")&&P.t<FILM.read)||(mode==="cine"&&now-WEND>=CABIN&&now-WEND<ORBIT);
+// (the room after the dot can be looked round too)
+const aboardShip=()=>((mode==="film"||mode==="filmEnd")&&P.t<FILM.read)||(mode==="cine"&&((now-WEND>=CABIN&&now-WEND<ORBIT)||(now-WEND>=GATE+DREAM.hall&&now-WEND<WRITE)));
 // Strapped into the seat with the book open: shared by the reading scene and the climb.
 function seated(t,h,{lookUp,lifting=0,mood={},turn=0.3}){
   const breath=reduced?0:Math.sin(t*2.2)*0.006;
@@ -1599,6 +1623,7 @@ const speak=(t,kind,text)=>events.push([t,()=>{ sfx(kind); if(text) yay(text); }
 speak(4.6,"nng","nngh..."); speak(9.1,"heh","hã?!"); speak(14.7,"uuh"); speak(WAKE+8.7,"heh","hã?");
 events.push([WEND+9,()=>sfx("paper")]);
 events.push([WEND+WRITE+0.4,()=>sfx("paper")]);
+for(const [at,name] of [[0.4,"zap"],[2.6,"go"],[DREAM.hall,"ting"],[DREAM.tails,"ting"],[DREAM.tails+1.1,"ting"],[DREAM.tails+2.2,"ting"],[DREAM.tails+3.3,"ting"],[DREAM.tails+4.4,"ting"],[DREAM.butterflies,"paper"],[DREAM.butterflies+2,"blip"],[DREAM.fish+2.8,"go"],[DREAM.turn,"box"]]) events.push([WEND+GATE+at,()=>sfx(name)]);
 for(let i=0;i<5;i++) events.push([WEND+3.4+i,()=>clip(5-i)]);
 events.push([WEND+8.4,()=>{clip(0); clip("engine",0.5); noise(3,240,.5,.7);}]);
 for(let i=0;i<5;i++) events.push([MEM_START+i*MEM_STEP,()=>noise(.25,900+i*300,8,.35)]);
@@ -1753,7 +1778,7 @@ window.seek=(t)=>{mode="cine";$("#nextbtn").hidden=true;now=t;from={x:0,z:0.2,h:
 window.explore=(o)=>{mode="explore";Object.assign(P,{intro:1},o);$("main").dataset.mode="explore";draw();};
 window.hop=(o)=>{startHop(); if(o) Object.assign(P,o); if(o&&o.at!==undefined){const k=surfaces[o.at]; Object.assign(P,{x:k.x,z:k.z,y:k.y,floor:k.y,on:k});} draw();};
 window.cabinTest=(o)=>{enterCabin(); if(o) Object.assign(P,o); if(o&&o.suited){suited=true; suitT=o.suitT??9; P.face=P.h+pi+(o.turn||0); caught=!!o.caught;} draw();};
-window.launchSeek=(u)=>{startLaunch(); now=WEND+u; draw();};
+window.launchSeek=(u)=>{startLaunch(); now=WEND+u; while(fired<events.length&&events[fired][0]<=now) fired++; draw();};
 window.state=()=>({h:+P.h.toFixed(2),pitch:+P.pitch.toFixed(2),waveT:+waveT.toFixed(2),cool:+cool.toFixed(1),mode,x:+P.x.toFixed(2),z:+P.z.toFixed(2),y:+P.y.toFixed(2),now:+now.toFixed(1),lang,ready,suited,at:P.at,face:+(P.face||0).toFixed(2)});
 // the launch is composed for 16:9: landscape screens get side bars, portrait screens stay full
 function fit(){ const m=$("main"), side=m.classList.contains("launch")?Math.max(0,Math.floor((m.clientWidth-vp.clientHeight*16/9)/2)):0;
