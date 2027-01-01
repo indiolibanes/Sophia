@@ -193,17 +193,87 @@ export function dressFlightUniform(T, model, B, card) {
     const m = w / 2;
     for (const [r, f] of [[m - 4, '#cfd6e2'], [m * 0.68, '#232839'], [m * 0.36, tint]]) { c.fillStyle = f; c.beginPath(); c.arc(m, m, r, 0, 7); c.fill(); }
   });
-  // striped mission patch on each shoulder
+  // her own patch on each shoulder: no country's flag, but a sleeping moon with an open
+  // eye, a small nod to the Surrealists, who never had an official banner
   for (const s of [-1, 1]) {
     const bone = s > 0 ? 'LeftArm' : 'RightArm';
     const out = side.clone().multiplyScalar(s).add(front).normalize();
     const offset = at(bone).lerp(at(s > 0 ? 'LeftForeArm' : 'RightForeArm'), 0.6).sub(hips);
-    badge(offset.dot(up.clone().cross(out)) / size, offset.y / size, 0.24, 0.17, (c, w, h) => {
-      c.fillStyle = '#e8ecf2'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#c8423f'; for (let i = 0; i < 4; i++) c.fillRect(0, h * (0.08 + i * 0.24), w, h * 0.12);
-      c.fillStyle = '#25356f'; c.fillRect(0, 0, w * 0.45, h * 0.56);
-      c.fillStyle = '#fff'; for (const [x, y] of [[0.1, 0.14], [0.24, 0.3], [0.34, 0.12], [0.12, 0.42]]) { c.beginPath(); c.arc(w * x, h * y, 6, 0, 7); c.fill(); }
-    }, out);
+    badge(offset.dot(up.clone().cross(out)) / size, offset.y / size, 0.22, 0.22, (c, w) => moonEye(c, w), out);
+  }
+  futureShoes(T, model, B, skin, { front, side, up });
+}
+
+export function moonEye(c, w) {
+  const m = w / 2;
+  c.fillStyle = '#d9b45c'; c.beginPath(); c.arc(m, m, m - 3, 0, 7); c.fill();
+  c.fillStyle = '#161238'; c.beginPath(); c.arc(m, m, m - 16, 0, 7); c.fill();
+  c.fillStyle = '#f1e3b4'; c.beginPath(); c.arc(m, m, m * 0.66, 0, 7); c.fill();
+  c.fillStyle = '#161238'; c.beginPath(); c.arc(m + m * 0.3, m - m * 0.16, m * 0.6, 0, 7); c.fill();
+  // the eye that stays awake in the hollow of the moon
+  const x = m + m * 0.2, y = m - m * 0.06, r = m * 0.3;
+  c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x - r, y); c.quadraticCurveTo(x, y - r, x + r, y); c.quadraticCurveTo(x, y + r, x - r, y); c.fill();
+  c.fillStyle = '#5fb7d8'; c.beginPath(); c.arc(x, y, r * 0.42, 0, 7); c.fill();
+  c.fillStyle = '#161238'; c.beginPath(); c.arc(x, y, r * 0.2, 0, 7); c.fill();
+  c.fillStyle = '#f1e3b4';
+  for (const [u, v, k] of [[0.62, 0.74, 0.035], [0.72, 0.64, 0.022], [0.46, 0.8, 0.018]]) { c.beginPath(); c.arc(w * u, w * v, w * k, 0, 7); c.fill(); }
+}
+
+// Shoes from a little further ahead: white shell, a line of light round the sole and
+// two small thrusters underneath. They are measured on her own paws and carried by them.
+function futureShoes(T, model, B, skin, { front, side, up }) {
+  model.updateMatrixWorld(true);
+  model.traverse((m) => { if (m.isMesh && /Boot/.test(m.name)) m.visible = false; }); // these replace the plain boots
+  const shell = new T.MeshStandardMaterial({ color: 0xe8edf6, roughness: 0.32, metalness: 0.45, emissive: 0x1c2236 });
+  const sole = new T.MeshStandardMaterial({ color: 0x232a4a, roughness: 0.5, metalness: 0.3 });
+  const light = new T.MeshBasicMaterial({ color: 0x7ff3ff });
+  const fire = new T.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false });
+  const p = new T.Vector3();
+  for (const name of ['Left', 'Right']) {
+    const min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9], axes = [side, up, front];
+    for (const mesh of skin) {
+      const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+      const mine = mesh.skeleton.bones.map((b) => new RegExp(name + '(Foot|Toe)').test(b.name));
+      for (let i = 0; i < position.count; i++) {
+        let on = 0;
+        for (let k = 0; k < 4; k++) if (mine[skinIndex.getComponent(i, k)]) on += skinWeight.getComponent(i, k);
+        if (on < 0.5) continue;
+        mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld);
+        axes.forEach((a, j) => { const d = p.dot(a); min[j] = Math.min(min[j], d); max[j] = Math.max(max[j], d); });
+      }
+    }
+    if (min[0] > max[0]) continue;
+    const [w, h, l] = max.map((v, j) => v - min[j]), [x, , z] = max.map((v, j) => (v + min[j]) / 2);
+    const shoe = new T.Group(); shoe.name = 'shoe';
+    shoe.position.set(0, 0, 0).addScaledVector(side, x).addScaledVector(up, min[1]).addScaledVector(front, z);
+    shoe.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side, up, front));
+    const add = (geometry, material, px, py, pz, sx = 1, sy = 1, sz = 1) => {
+      const m = new T.Mesh(geometry, material); m.position.set(px, py, pz); m.scale.set(sx, sy, sz); m.name = 'shoe-part'; m.frustumCulled = false; shoe.add(m); return m;
+    };
+    const ball = new T.SphereGeometry(1, 28, 18), disc = new T.CylinderGeometry(1, 1, 1, 28), ring = new T.TorusGeometry(1, 0.055, 8, 40);
+    add(disc, sole, 0, h * 0.08, l * 0.02, w * 0.64, h * 0.16, l * 0.6);
+    add(ring, light, 0, h * 0.17, l * 0.02, w * 0.65, l * 0.61, h * 0.5).rotation.x = Math.PI / 2;
+    add(ball, shell, 0, h * 0.46, l * 0.03, w * 0.6, h * 0.5, l * 0.57);
+    add(ring, light, 0, h * 0.62, -l * 0.08, w * 0.45, l * 0.3, h * 0.35).rotation.x = Math.PI / 2;
+    add(ring, sole, 0, h * 0.9, -l * 0.14, w * 0.36, l * 0.26, h * 1.4).rotation.x = Math.PI / 2;
+    const fin = new T.ConeGeometry(1, 1, 3);
+    for (const edge of [-1, 1]) { // swept fins at the heel
+      const f = add(fin, shell, edge * w * 0.64, h * 0.62, -l * 0.3, w * 0.07, l * 0.62, w * 0.22);
+      f.rotation.set(-1.15, 0, -edge * 0.5);
+      add(ball, light, edge * w * 0.62, h * 0.46, l * 0.12, w * 0.05, h * 0.07, l * 0.12);
+    }
+    const cone = new T.ConeGeometry(1, 1, 16, 1, true);
+    for (const end of [-0.24, 0.24]) {
+      add(disc, shell, 0, -h * 0.03, l * end, w * 0.17, h * 0.1, w * 0.17);
+      const flame = add(cone, fire, 0, -h * 0.34, l * end, w * 0.15, h * 0.55, w * 0.15);
+      flame.rotation.x = Math.PI; flame.name = 'shoe-flame';
+    }
+    model.add(shoe);
+    shoe.scale.setScalar(1 / model.getWorldScale(new T.Vector3()).x);
+    shoe.position.copy(model.worldToLocal(shoe.position.clone()));
+    shoe.quaternion.premultiply(model.getWorldQuaternion(new T.Quaternion()).invert());
+    model.updateMatrixWorld(true);
+    B[name + 'Foot'].attach(shoe);
   }
 }
 

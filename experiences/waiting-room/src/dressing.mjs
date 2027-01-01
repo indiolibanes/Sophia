@@ -62,14 +62,19 @@ export function prepareDressing(T, model, B) {
     leftArm: [at('LeftArm'), at('LeftHand')], rightArm: [at('RightArm'), at('RightHand')],
     torso: [neck + (neck - hips) * 0.1, hips - (neck - hips) * 0.25], legs: [hips, ankle], boots: [ankle + (hips - ankle) * 0.35, toe - (hips - ankle) * 0.1],
   };
-  const dress = {value: 1}, loose = [], meshes = [];
+  const dress = {value: 1}, loose = [], boots = [], flames = [], meshes = [];
   model.traverse((m) => { if (m.isMesh) meshes.push(m); });
   for (const mesh of meshes) {
     if (mesh.isSkinnedMesh && isFur(mesh)) { moments(T, mesh, joints); mesh.material = patch(mesh.material, dress, true); }
     else if (mesh.isSkinnedMesh && !isHer(mesh)) { moments(T, mesh, joints, /Boot|Ankle/.test(mesh.name) ? 'boots' : /Shin/.test(mesh.name) ? 'legs' : null); mesh.material = patch(mesh.material, dress, false); }
+    else if (/^shoe/.test(mesh.name)) { boots.push(mesh); if (mesh.name === 'shoe-flame') flames.push([mesh, mesh.scale.y, mesh.position.y]); }
     else if (!mesh.isSkinnedMesh && mesh.name !== 'helmet-bubble') loose.push(mesh); // the collar
   }
-  return {set(v) { dress.value = v; for (const m of loose) m.visible = v > PARTS.torso[0] + 0.2; }};
+  return {
+    set(v) { dress.value = v; for (const m of loose) m.visible = v > PARTS.torso[0] + 0.2; for (const m of boots) m.visible = v > PARTS.boots[0] + 0.06; },
+    // how hard the soles are pushing: 0 idles, 1 is full thrust
+    thrust(t, power) { flames.forEach(([f, length, top], i) => { const k = 0.25 + power * 1.5 + Math.sin(t * 31 + i * 2) * 0.12 * (0.3 + power); f.scale.y = length * k; f.position.y = top - length * (k - 1) / 2; }); },
+  };
 }
 
 // The same uniform with nobody in it, waiting on its stand: the fur, face and tail are left out.
