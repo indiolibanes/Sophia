@@ -1,4 +1,4 @@
-# Sophia ✦ Somnium
+# Sophia in Somnium
 
 A narrative game in the browser. The title borrows from Kepler's *Somnium*, an early story of a dreamed voyage to the Moon.
 
