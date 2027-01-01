@@ -1256,7 +1256,8 @@ function renderLaunch(u){
   $("#nextbtn").hidden=mode!=="end"; $("#hint").hidden=!(aboard&&u<CABIN+5.5); $("#hint").textContent=L.lookHint;
   let cap="", a=0;
   for(const [x0,x1,key_] of [[0.8,3.2,"window"],[ORBIT+2,ORBIT+8,"orbit"],[58,63,"journey"],[DOT+2,GATE-0.3,"dot"],[DONE-2,999,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
-  [[10,15],[19.5,23.5],[24.5,29.8],[31,35.8],[38.5,42.5]].forEach(([x0,x1],i)=>{ const v=line(u,GATE+x0,GATE+x1); if(v){cap=L.dream[i];a=v;} });
+  [[10,15],[19.5,23.5],[24.5,29.8],[31,35.8],[38.5,42.5]].forEach(([x0,x1],i)=>{ const v=line(u,GATE+DREAM.ride+x0,GATE+DREAM.ride+x1); if(v){cap=L.dream[i];a=v;} });
+  { const v=line(u,GATE+2.5,GATE+8); if(v){cap=L.ride;a=v;} }
   overlay(cap,0,0,false,a);
 }
 // ---------- the tesseract: every room there could be, and the few she picks ----------
@@ -1311,12 +1312,15 @@ function renderDream(d){
   if(fox.visible){
     const hall=d>=DREAM.hall, turned=span(d,DREAM.butterflies+2,DREAM.butterflies+3.5);
     pose({x:her.x,z:her.z,h:pi+(hall?-0.35*turned*(1-span(d,DREAM.fish,DREAM.fish+1)):0),time:d,lift:her.y,sit:her.sit,spread:her.spread,
-      mood:hall?{Smile:0.35+0.6*turned,Blink_Both:span(d,DREAM.hall+1.5,DREAM.hall+2.2)*(1-span(d,DREAM.tails+0.2,DREAM.tails+0.8))}:{Surprised:span(d,DREAM.tunnel+0.4,DREAM.tunnel+1)*(1-span(d,DREAM.signs+1,DREAM.signs+2)),Smile:span(d,DREAM.signs+3,DREAM.signs+4)}});
+      mood:d<DREAM.ride?{Surprised:span(d,0.3,0.9)*(1-span(d,2.4,3.2)),Smile:span(d,3,3.8)}:hall?{Smile:0.35+0.6*turned,Blink_Both:span(d,DREAM.hall+1.5,DREAM.hall+2.2)*(1-span(d,DREAM.tails+0.2,DREAM.tails+0.8))}:{Surprised:span(d,DREAM.tunnel+0.4,DREAM.tunnel+1)*(1-span(d,DREAM.signs+1,DREAM.signs+2)),Smile:span(d,DREAM.signs+3,DREAM.signs+4)}});
     if(her.sit>0){ const chest=V(her.x,her.y+0.5,her.z+0.24); // paws together
       reach([B.LeftForeArm,B.LeftArm],B.LeftHand,chest.clone().add(V(0.05,0,0)),her.sit*(1-turned*0.8));
       reach([B.RightForeArm,B.RightArm],B.RightHand,chest.clone().add(V(-0.05,0,0)),her.sit*(1-turned*0.8)); }
     if(her.roll){ const centre=V(her.x,her.y+0.48,her.z), q=new T.Quaternion().setFromAxisAngle(V(0,0,1),her.roll);
       fox.position.sub(centre).applyQuaternion(q).add(centre); fox.quaternion.premultiply(q); }
+    if(her.flip){ const centre=V(her.x,her.y+0.48,her.z), q=new T.Quaternion().setFromAxisAngle(V(1,0,0),her.flip);
+      fox.position.sub(centre).applyQuaternion(q).add(centre); fox.quaternion.premultiply(q); }
+    if(d<DREAM.ride) smileMouth(span(d,3,3.8));
     fox.updateMatrixWorld(true); blush(hall?turned*0.6:0); blinkTail(hall?0.5*span(d,DREAM.tails,DREAM.tails+2):0.25,d);
   }
   r.render(dream.scene,cam);
@@ -1803,7 +1807,7 @@ const speak=(t,kind,text)=>events.push([t,()=>{ sfx(kind); if(text) yay(text); }
 speak(4.6,"nng","nngh..."); speak(9.1,"heh","hã?!"); speak(14.7,"uuh"); speak(WAKE+8.7,"heh","hã?");
 events.push([WEND+9,()=>sfx("paper")]);
 events.push([WEND+WRITE+0.4,()=>sfx("paper")]);
-for(const [at,name] of [[0.4,"zap"],[DREAM.tunnel-0.5,"go"],[DREAM.signs,"ting"],[DREAM.hall,"ting"],[DREAM.tails,"ting"],[DREAM.tails+1.1,"ting"],[DREAM.tails+2.2,"ting"],[DREAM.tails+3.3,"ting"],[DREAM.tails+4.4,"ting"],[DREAM.butterflies,"paper"],[DREAM.butterflies+2,"blip"],[DREAM.fish+2.8,"go"],[DREAM.turn,"box"]]) events.push([WEND+GATE+at,()=>sfx(name)]);
+for(const [at,name] of [[0.3,"go"],[3,"ting"],[5.5,"hum"],[8.6,"ting"],[DREAM.ride+0.4,"zap"],[DREAM.tunnel-0.5,"go"],[DREAM.signs,"ting"],[DREAM.hall,"ting"],[DREAM.tails,"ting"],[DREAM.tails+1.1,"ting"],[DREAM.tails+2.2,"ting"],[DREAM.tails+3.3,"ting"],[DREAM.tails+4.4,"ting"],[DREAM.butterflies,"paper"],[DREAM.butterflies+2,"blip"],[DREAM.fish+2.8,"go"],[DREAM.turn,"box"]]) events.push([WEND+GATE+at,()=>sfx(name)]);
 for(let i=0;i<5;i++) events.push([WEND+3.4+i,()=>clip(5-i)]);
 events.push([WEND+8.4,()=>{clip(0); clip("engine",0.5); noise(3,240,.5,.7);}]);
 for(let i=0;i<5;i++) events.push([MEM_START+i*MEM_STEP,()=>noise(.25,900+i*300,8,.35)]);
