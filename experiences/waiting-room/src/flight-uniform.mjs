@@ -219,6 +219,30 @@ export function moonEye(c, w) {
   for (const [u, v, k] of [[0.62, 0.74, 0.035], [0.72, 0.64, 0.022], [0.46, 0.8, 0.018]]) { c.beginPath(); c.arc(w * u, w * v, w * k, 0, 7); c.fill(); }
 }
 
+// A little fox on each toe: cream face, indigo ears, amber eyes and her own golden star.
+function foxFace(T) {
+  const sheet = document.createElement('canvas'); sheet.width = sheet.height = 256;
+  const c = sheet.getContext('2d'), shape = (fill, points) => { c.fillStyle = fill; c.beginPath(); points.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x, y)); c.closePath(); c.fill(); };
+  c.lineJoin = 'round';
+  for (const s of [-1, 1]) {
+    shape('#262a73', [[128 + s * 100, 14], [128 + s * 86, 122], [128 + s * 22, 66]]);
+    shape('#f3d9b4', [[128 + s * 86, 44], [128 + s * 76, 100], [128 + s * 42, 72]]);
+  }
+  c.fillStyle = '#fff4df'; c.strokeStyle = '#262a73'; c.lineWidth = 9; c.beginPath();
+  c.moveTo(128, 50); c.bezierCurveTo(196, 52, 214, 104, 212, 132); c.lineTo(240, 156); c.lineTo(204, 168); c.lineTo(214, 190); c.bezierCurveTo(176, 196, 158, 230, 128, 236);
+  c.bezierCurveTo(98, 230, 80, 196, 42, 190); c.lineTo(52, 168); c.lineTo(16, 156); c.lineTo(44, 132); c.bezierCurveTo(42, 104, 60, 52, 128, 50); c.closePath(); c.fill(); c.stroke();
+  for (const s of [-1, 1]) {
+    shape('#2b1a14', [[128 + s * 22, 140], [128 + s * 50, 118], [128 + s * 72, 124], [128 + s * 58, 148], [128 + s * 36, 154]]);
+    c.fillStyle = '#f2a81d'; c.beginPath(); c.arc(128 + s * 45, 137, 13, 0, 7); c.fill();
+    c.fillStyle = '#1b100c'; c.beginPath(); c.arc(128 + s * 45, 137, 6.5, 0, 7); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(128 + s * 45 - 4, 133, 3, 0, 7); c.fill();
+  }
+  shape('#e8a12a', [[128, 62], [136, 86], [152, 94], [136, 102], [128, 128], [120, 102], [104, 94], [120, 86]]);
+  shape('#2b1a14', [[115, 176], [141, 176], [128, 191]]);
+  c.strokeStyle = '#2b1a14'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(128, 190); c.quadraticCurveTo(122, 206, 108, 202); c.moveTo(128, 190); c.quadraticCurveTo(134, 206, 148, 202); c.stroke();
+  const map = new T.CanvasTexture(sheet); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; return map;
+}
+
 // Shoes from a little further ahead: white shell, a line of light round the sole and
 // two small thrusters underneath. They are measured on her own paws and carried by them.
 function futureShoes(T, model, B, skin, { front, side, up }) {
@@ -228,6 +252,9 @@ function futureShoes(T, model, B, skin, { front, side, up }) {
   const sole = new T.MeshStandardMaterial({ color: 0x232a4a, roughness: 0.5, metalness: 0.3 });
   const light = new T.MeshBasicMaterial({ color: 0x7ff3ff });
   const fire = new T.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false });
+  const face = new T.MeshBasicMaterial({ map: foxFace(T), transparent: true, alphaTest: 0.05 });
+  const ear = new T.MeshStandardMaterial({ color: 0x2a2f7c, roughness: 0.45, metalness: 0.25, emissive: 0x0c0f33 });
+  const core = new T.MeshBasicMaterial({ color: 0xf4ffff, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false });
   const p = new T.Vector3();
   for (const name of ['Left', 'Right']) {
     const min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9], axes = [side, up, front];
@@ -262,11 +289,21 @@ function futureShoes(T, model, B, skin, { front, side, up }) {
       f.rotation.set(-1.15, 0, -edge * 0.5);
       add(ball, light, edge * w * 0.62, h * 0.46, l * 0.12, w * 0.05, h * 0.07, l * 0.12);
     }
+    // the face wraps the toe, and two ears stand up from it
+    add(new T.SphereGeometry(1, 32, 24, Math.PI / 2 - 0.92, 1.84, 0.5, 1.55), face, 0, h * 0.46, l * 0.03, w * 0.625, h * 0.525, l * 0.592);
+    for (const edge of [-1, 1]) {
+      const e = add(new T.ConeGeometry(1, 1, 4), ear, edge * w * 0.34, h * 0.99, l * 0.24, w * 0.19, h * 0.46, w * 0.1);
+      e.rotation.set(0.22, 0, -edge * 0.3);
+      add(new T.ConeGeometry(1, 1, 4), shell, edge * w * 0.34, h * 0.95, l * 0.258, w * 0.09, h * 0.26, w * 0.09).rotation.set(0.22, 0, -edge * 0.3);
+    }
     const cone = new T.ConeGeometry(1, 1, 16, 1, true);
     for (const end of [-0.24, 0.24]) {
-      add(disc, shell, 0, -h * 0.03, l * end, w * 0.17, h * 0.1, w * 0.17);
-      const flame = add(cone, fire, 0, -h * 0.34, l * end, w * 0.15, h * 0.55, w * 0.15);
-      flame.rotation.x = Math.PI; flame.name = 'shoe-flame';
+      add(disc, shell, 0, -h * 0.05, l * end, w * 0.24, h * 0.14, w * 0.24);
+      add(ring, light, 0, -h * 0.12, l * end, w * 0.24, w * 0.24, h * 0.3).rotation.x = Math.PI / 2;
+      for (const [material, wide, long] of [[fire, 0.25, 0.9], [core, 0.12, 0.55]]) {
+        const flame = add(cone, material, 0, -h * 0.12 - h * long / 2, l * end, w * wide, h * long, w * wide);
+        flame.rotation.x = Math.PI; flame.name = 'shoe-flame';
+      }
     }
     model.add(shoe);
     shoe.scale.setScalar(1 / model.getWorldScale(new T.Vector3()).x);

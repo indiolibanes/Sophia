@@ -369,15 +369,48 @@ export function buildTesseract(T, {card, emblem}) {
       want.addScaledVector(ahead, input.f).addScaledVector(right, input.s);
       if (want.lengthSq() > 0) want.normalize().multiplyScalar(3.4);
     }
-    hero.vel.lerp(want, 1 - Math.exp(-4 * dt));
+    // no gravity and nothing to stop her: she coasts until she pushes again
+    hero.vel.lerp(want, 1 - Math.exp(-(goal !== null ? 3 : want.lengthSq() > 0 ? 2.2 : 0.7) * dt));
     hero.pos.addScaledVector(hero.vel, dt);
-    hero.pos.set(Math.max(-7.4, Math.min(7.4, hero.pos.x)), Math.max(-2.9, Math.min(5.2, hero.pos.y)), Math.max(-13, Math.min(4, hero.pos.z)));
+    for (const [axis, lo, hi] of [['x', -7.4, 7.4], ['y', -2.9, 5.2], ['z', -13, 4]]) {
+      if (hero.pos[axis] < lo || hero.pos[axis] > hi) { hero.pos[axis] = Math.max(lo, Math.min(hi, hero.pos[axis])); hero.vel[axis] *= -0.35; }
+    }
     hero.speed = hero.vel.length();
     for (let i = 0; i < doors.length; i++) {
       if (!open(i)) continue;
       if (hero.pos.clone().add(V(0, 0.35, 0)).distanceTo(at(i)) < (goal === i ? 0.75 : goal === null ? 0.7 : 0)) return i;
     }
     return null;
+  }
+
+  // loose paper turning over in the hall: nothing here falls
+  const scrap = new T.BufferGeometry(); scrap.setAttribute('position', new T.Float32BufferAttribute([0, 0.09, 0, -0.08, -0.05, 0, 0, -0.02, 0.035, 0, 0.09, 0, 0, -0.02, 0.035, 0.08, -0.05, 0], 3)); scrap.computeVertexNormals();
+  const papers = new T.InstancedMesh(scrap, new T.MeshStandardMaterial({color: 0xffffff, roughness: 0.7, side: T.DoubleSide, emissive: 0x221a10, flatShading: true}), 70);
+  const loose = Array.from({length: papers.count}, (_, i) => ({at: [(rnd() - 0.5) * 13, -2.4 + rnd() * 7, 3 - rnd() * 14], spin: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], phase: rnd() * TAU, size: 0.5 + rnd() * 1.1}));
+  loose.forEach((_, i) => papers.setColorAt(i, new T.Color([0xf4efe2, 0xffd27f, 0xc9d4ff, 0xf4efe2][i % 4])));
+  papers.frustumCulled = false; lattice.add(papers);
+  function drift(t, still) {
+    loose.forEach(({at: p, spin, phase, size}, i) => {
+      const s = still * t;
+      dummy.position.set(p[0] + Math.sin(s * 0.17 + phase) * 0.7, p[1] + Math.sin(s * 0.13 + phase * 2) * 0.55, p[2] + Math.cos(s * 0.11 + phase) * 0.6);
+      dummy.rotation.set(phase + s * spin[0] * 0.9, phase * 2 + s * spin[1] * 0.9, s * spin[2] * 0.9); dummy.scale.setScalar(size); dummy.updateMatrix(); papers.setMatrixAt(i, dummy.matrix);
+    });
+    papers.instanceMatrix.needsUpdate = true; dummy.rotation.set(0, 0, 0);
+  }
+  const puffs = new T.InstancedMesh(new T.OctahedronGeometry(1), glow(0xffffff, {opacity: 0.8, fog: false}), 64); puffs.frustumCulled = false; scene.add(puffs);
+  const mist = new T.Color();
+  // jets: [{at, way}] in the world, one per nozzle
+  function runExhaust(jets, power) {
+    const t = runExhaust.time || 0, each = Math.floor(puffs.count / (jets.length || 1));
+    let n = 0;
+    for (const {at: p, way} of jets) for (let i = 0; i < each; i++, n++) {
+      const age = (i / each + t * 1.7 + n * 0.013) % 1;
+      dummy.position.copy(p).addScaledVector(way, 0.05 + age * (0.3 + power * 0.55));
+      dummy.position.x += Math.sin(n * 12.9 + t * 7) * 0.05 * age; dummy.position.z += Math.cos(n * 7.3 + t * 6) * 0.05 * age;
+      dummy.scale.setScalar(0.022 * (1 - age) + 0.004); dummy.updateMatrix(); puffs.setMatrixAt(n, dummy.matrix);
+      puffs.setColorAt(n, mist.set(age < 0.35 ? 0xe8ffff : 0x5fd0ff).multiplyScalar(1 - age));
+    }
+    puffs.visible = n > 0; puffs.instanceMatrix.needsUpdate = true; if (puffs.instanceColor) puffs.instanceColor.needsUpdate = true;
   }
 
   // Draws the moment and returns where she is.
@@ -425,8 +458,9 @@ export function buildTesseract(T, {card, emblem}) {
     const toCamera = Math.atan2(-(camera.position.x - hero.pos.x), -(camera.position.z - hero.pos.z));
     const heading = hero.speed > 0.4 ? Math.atan2(-hero.vel.x, -hero.vel.z) : toCamera;
     hero.facing = turnTo(hero.facing, heading, 0.14);
-    return {visible: come > 0, x: hero.pos.x, y: hero.pos.y - (1 - come) * 1.6 + Math.sin(t * 1.4) * 0.05 * still, z: hero.pos.z, h: hero.facing, speed: hero.speed};
+    drift(t, still); runExhaust.time = t;
+    return {visible: come > 0, x: hero.pos.x + Math.sin(t * 0.43) * 0.14 * still, y: hero.pos.y - (1 - come) * 1.6 + Math.sin(t * 0.61 + 1) * 0.16 * still, z: hero.pos.z + Math.sin(t * 0.33) * 0.1 * still, h: hero.facing, speed: hero.speed};
   }
 
-  return {scene, update, step, home, doors, hero};
+  return {scene, update, step, home, doors, hero, exhaust: runExhaust};
 }
