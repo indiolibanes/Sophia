@@ -1323,6 +1323,7 @@ const doorButtons=ROOMS.map((id,i)=>{ const b=document.createElement("button"); 
   for(const off of ["pointerleave","blur"]) b.addEventListener(off,()=>{ tessHover=null; if(paused) draw(); }); return b; });
 function startTess(back=null){ $("main").classList.remove("launch"); leaveLaunch(); look.yaw=look.pitch=0; document.exitPointerLock?.(); mode="tess"; visit=null; tessGoal=tessHover=null; tessIn=-1; paused=false; keys.clear(); leap=null; auto=false; yay(false); say(); stopScore(); blush(0);
   tessT=back===null?0:TESS.choose+1; tess.home(back===null?null:ROOMS.indexOf(back));
+  stage(5); r.compile(tess.scene,cam); // every shader now, not in the middle of the dive
   $("main").dataset.mode="tess"; $("#nextbtn").hidden=true; $("#count").hidden=true; $("#tries").hidden=true; $("#note").hidden=true; $("#bar").style.width="0"; setPlay("pause"); renderTess(); }
 // she is sent to a door; a locked one only says so
 function pickRoom(i){ if(mode!=="tess"||tessIn>=0||tessT<TESS.choose) return; audio(); paused=false; setPlay("pause");
@@ -1368,14 +1369,24 @@ function renderTess(){
   cam.fov=cam.aspect<0.95?58:52; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   useRig("flight"); magic.update(-1,0,0); fox.visible=ready&&her.visible;
   if(fox.visible){ const move=clamp(her.speed/3);
-    pose({x:her.x,z:her.z,h:her.h,time:tessT,lift:her.y-0.45,spread:0.28+0.4*move,mood:{Smile:0.4+0.4*whole,Curious:tessHover!==null?0.4:0,Surprised:span(tessT,TESS.choose,TESS.choose+0.4)*(1-span(tessT,TESS.choose+1.4,TESS.choose+2))}});
-    // she swims through: the body leans into the flight and the legs paddle
+    // weightless: the arms float out, the knees fold unevenly and the whole body turns over slowly
+    const float=reduced?0:1, wave=(f,o)=>Math.sin(tessT*f+o)*float;
+    pose({x:her.x,z:her.z,h:her.h,time:tessT,lift:her.y-0.45,spread:0.62+0.22*wave(0.8,0)+0.1*move,mood:{Smile:0.4+0.4*whole,Curious:tessHover!==null?0.4:0,Surprised:span(tessT,TESS.choose,TESS.choose+0.4)*(1-span(tessT,TESS.choose+1.4,TESS.choose+2))}});
     const fwd=V(-Math.sin(her.h),0,-Math.cos(her.h)), across=V(1,0,0).applyAxisAngle(V(0,1,0),her.h+pi), centre=V(her.x,her.y,her.z);
     const lean=new T.Quaternion().setFromAxisAngle(V().crossVectors(V(0,1,0),fwd).normalize(),move*0.75);
+    const cartwheel=span(tessT%11,6.2,9.8)*pi*2*float;
+    lean.multiply(new T.Quaternion().setFromAxisAngle(fwd,wave(0.41,0.6)*0.38+cartwheel)).multiply(new T.Quaternion().setFromAxisAngle(across,wave(0.31,2)*0.3));
     fox.position.sub(centre).applyQuaternion(lean).add(centre); fox.quaternion.premultiply(lean); fox.updateMatrixWorld(true);
-    const beat=reduced?0:Math.sin(tessT*(4+move*6))*(0.1+move*0.35);
-    for(const [name,side] of [["Left",1],["Right",-1]]){ spin(B[name+"UpLeg"],across,beat*side); spin(B[name+"Leg"],across,Math.abs(beat)*0.5); }
-    fox.updateMatrixWorld(true); RIG.flight.dressing.thrust(tessT,move); blinkTail(0.3,tessT); }
+    const beat=wave(3+move*5,0)*move*0.3;
+    for(const [name,side] of [["Left",1],["Right",-1]]){
+      spin(B[name+"UpLeg"],across,beat*side-0.34*side*side+wave(0.9,side*2)*0.32-(side>0?0.28:0));
+      spin(B[name+"Leg"],across,0.5+wave(0.7,side)*0.34+Math.abs(beat)*0.5+(side<0?0.35:0)); }
+    const top=V(0,1,0).applyQuaternion(lean);
+    ["TailBase","Tail_01","Tail_02","Tail_03","Tail_04"].forEach((n,i)=>{ spin(B["POC_"+n],top,wave(1.5,-i*0.8)*0.2); spin(B["POC_"+n],across,wave(1.1,-i*0.6)*0.14); });
+    fox.updateMatrixWorld(true); const push=Math.max(0.5,move); RIG.flight.dressing.thrust(tessT,push); blinkTail(0.3,tessT);
+    const jets=[]; RIG.flight.model.traverse((o)=>{ if(o.name==="shoe") o.children.filter((f)=>f.name==="shoe-flame").forEach((f,i)=>{ if(i%2) return; jets.push({at:f.getWorldPosition(V()),way:V(0,-1,0).applyQuaternion(o.getWorldQuaternion(new T.Quaternion()))}); }); });
+    tess.exhaust(jets,push); }
+  else tess.exhaust([],0);
   r.render(tess.scene,cam);
   // each name sits under its door, or waits at the edge of the screen pointing to it
   const open=tessT>=TESS.choose&&tessIn<0&&mode==="tess"; doorBox.hidden=!open;
