@@ -2040,6 +2040,7 @@ let paused=false,last=0;
 function tick(ts){ const dt=Math.min(0.1,(ts-last)/1000||0); last=ts; requestAnimationFrame(tick); advance(dt); }
 window.run=(seconds,dt=0.1)=>{ for(let t=0;t<seconds;t+=dt) advance(dt); };
 function advance(dt){
+  $("#wordmark").hidden=mode!=="title";
   if(ready&&!paused) score_();
   if(!ready||paused||mode==="end"||mode==="wait"||mode==="filmEnd"||mode==="ending") return;
   clock+=dt; const k=Math.min(1,dt*5); view.x+=(view.tx-view.x)*k; view.y+=(view.ty-view.y)*k;
