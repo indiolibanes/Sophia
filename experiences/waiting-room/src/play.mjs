@@ -3,7 +3,10 @@
 // and at the end comes close to say thank you. The viewer can drag or fling the ball.
 // Same steps, same dice: seeking to a second always gives the same picture.
 const BOUNDS = {x: [-2.1, 2.1], y: [0.62, 2.35], z: [-1.9, 0.35]};
-export const THANKS = 3.8; // seconds of the goodbye
+// 0 upright, 1 bowed: down without haste, held a moment, and up again
+export const bowing = (t) => { const ease = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }; return ease((t - BOW) / 0.8) * (1 - ease((t - BOW - 1.9) / 0.9)); };
+export const THANKS = 6.4; // seconds of the goodbye: a wave, then a deep bow
+export const BOW = 3.1; // when she begins to bow
 export const HOOP = {x: 1.45, y: 1.5, z: -1.1, r: 0.46};
 const TRICKS = {flip: 1.15, twirl: 1.25, screw: 1.35};
 export const TRICK_NAMES = Object.keys(TRICKS);
@@ -78,6 +81,7 @@ export function createPlay(T) {
         S.ballVel.subVectors(somewhere(), S.ball).normalize().multiplyScalar(between(1.8, 2.5));
       }
     } else {
+      if (S.thanksT < BOW && S.thanksT + dt >= BOW) emit('bow');
       S.thanksT += dt; goal = V(0, 0.98, 0.35); k = 7; c = 4.6;
       S.ball.lerp(held, 1 - Math.exp(-(2 + S.thanksT * 10) * dt));
       if (S.thanksT >= THANKS) S.done = true;
@@ -92,7 +96,7 @@ export function createPlay(T) {
     const yaw = calm ? 0 : Math.atan2(S.vel.x, Math.abs(S.vel.z) + 1.1) * flying * 1.25;
     const follow = (rate) => 1 - Math.exp(-rate * dt);
     S.yaw += wrap(yaw - S.yaw) * follow(5);
-    const bow = calm ? 0.34 * Math.sin(Math.PI * clamp((S.thanksT - 1.9) / 1.1)) : 0;
+    const bow = calm ? 0.24 * bowing(S.thanksT) : 0;
     S.pitch += ((calm ? bow : clamp(speed * 0.2 - S.vel.y * 0.3, -0.55, 0.85) * flying) - S.pitch) * follow(6);
     S.roll += ((calm ? 0 : clamp(-S.vel.x * 0.3, -0.75, 0.75) + Math.sin(S.t * 1.7) * 0.09) - S.roll) * follow(4);
 

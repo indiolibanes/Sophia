@@ -14,7 +14,10 @@ import {clone as cloneRig} from "three/addons/utils/SkeletonUtils.js";
 import {dressFlightUniform, moonEye, fixForeheadStar, CLOTH} from "./flight-uniform.mjs";
 import {wearMascotBody} from "./mascot-body.mjs";
 import {prepareDressing, emptySuit} from "./dressing.mjs";
-import {createPlay, buildToys, TRICK_NAMES, THANKS} from "./play.mjs";
+import {buildSophias} from "./sophias.mjs";
+import {bytes} from "./bytes.mjs";
+import {buildConcert, CONCERT} from "./concert.mjs";
+import {createPlay, buildToys, TRICK_NAMES, THANKS, bowing} from "./play.mjs";
 import {buildFeeling, FEEL, beats} from "./feeling.mjs";
 import {buildSages, SAGES} from "./sages.mjs";
 import {buildHelmetBubble} from "./helmet-bubble.mjs";
@@ -38,7 +41,8 @@ import say3 from "../assets/voice/say3.mp3";
 import say4 from "../assets/voice/say4.mp3";
 import say5 from "../assets/voice/say5.mp3";
 import obrigada from "../assets/voice/obrigada.mp3";
-import { createScore } from "./score.mjs";
+import { createScore, winterNotes } from "./score.mjs";
+import { buildGarden, GARDEN } from "./garden.mjs";
 import { buildMouth } from "./mouth.mjs";
 const SAMPLES={0:s0,1:s1,2:s2,3:s3,4:s4,5:s5,engine:engineSound,say0,say1,say2,say3,say4,say5,obrigada};
 import {createVerticalLaunchPad} from "./launch-pad.ts";
@@ -659,18 +663,24 @@ function addSuit(name,model,nylon){
 function face(w){ const shut=clamp(((w.Blink_Both||0)-0.2)/0.6); w={...w,Blink_Both:shut}; for(const k in w) if(k!=="Blink_Both") w[k]*=1-shut;
   for(const m of faces) for(const [n,i] of Object.entries(m.morphTargetDictionary)) if(!/Blush|Tears/.test(n)) m.morphTargetInfluences[i]=clamp(w[n]||0); }
 const loader=new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-const parse=(data)=>new Promise((ok,no)=>loader.parse(data.buffer,"",ok,no));
-loader.parse(foxData.buffer,"",async (g)=>{
+const parse=(buffer)=>new Promise((ok,no)=>loader.parse(buffer,"",ok,no));
+const noSophia=(e)=>{ $("#cap").textContent="Could not load Sophia."; console.error(e); };
+const [mascotFile,rocketFile,astroFile]=[foxData,rocketData,astroData].map((data)=>bytes(data)); // the three she starts with come down together
+rocketFile.catch(()=>{}); astroFile.catch(()=>{});
+mascotFile.then((buffer)=>loader.parse(buffer,"",async (g)=>{
   g.scene.traverse((o)=>{ if(o.isMesh){o.frustumCulled=false;o.castShadow=true; if(o.morphTargetDictionary) faces.push(o); for(const m of [].concat(o.material)) if(/TailConstellation/i.test(m.name)) tailGlow.set(m,m.emissiveIntensity);} if(o.isBone){B[o.name.replace(/^mixamorig:?/,"")]=o; rest.set(o,o.quaternion.clone());} });
   g.scene.scale.setScalar(K); fox.add(g.scene); fox.updateMatrixWorld(true);
   const box3=new T.Box3().setFromObject(fox,true); g.scene.position.y=-box3.min.y;
   fox.updateMatrixWorld(true); const hips=wp(B.Hips); g.scene.position.x-=hips.x; g.scene.position.z-=hips.z; // the file is not centred
   ready=true; calibrate(); ready=false;
   RIG.mascot={model:g.scene,B,rest,faces,tailGlow}; 
-  try{ const [rk,as]=await Promise.all([parse(rocketData),parse(astroData)]); setupRocket(rk); setupSuit(as); }catch(e){ console.error(e); $("#cap").textContent="Could not load the rocket."; return; }
+  try{ const [rk,as]=await Promise.all([rocketFile.then(parse),astroFile.then(parse)]); setupRocket(rk); setupSuit(as); }catch(e){ console.error(e); $("#cap").textContent="Could not load the rocket."; return; }
   ready=true; $("#play").disabled=false; setPlay("stand"); draw();
-},(e)=>{ $("#cap").textContent="Could not load Sophia."; console.error(e); });
+},noSophia)).catch(noSophia);
 
+let sophias=null, sophiasLoad=null, dreamWait=null, concert=null, garden=null; // her other forms, and the two dreams that use them
+// they come down only once something is about to need them: the flight, or the rooms
+function needSophias(){ return sophiasLoad??=buildSophias(T).then((s)=>(sophias=s),(e)=>{ console.error(e); sophiasLoad=null; return null; }); }
 const wp=(o)=>o.getWorldPosition(new T.Vector3()), wq=(o)=>o.getWorldQuaternion(new T.Quaternion());
 function turn(bone,qWorld){ // apply a rotation expressed in world axes
   const p=wq(bone.parent); bone.quaternion.premultiply(p.clone().invert().multiply(qWorld).multiply(p)); bone.updateMatrixWorld(true); }
@@ -957,7 +967,7 @@ function dissolve(t,outside){
   hidden.forEach((o)=>o.visible=false); scene.background=null; fox.visible=ready; r.autoClear=false; r.clearDepth(); r.render(scene,cam);
   r.autoClear=true; scene.background=bg; hidden.forEach((o)=>o.visible=true); island.visible=false;
 }
-function draw(){ if(!ready) return; $("#note").hidden=true; if(mode==="ending"){ fillEnding(); return; } if(mode==="tess"){ renderTess(); return; } if(mode==="feel"||mode==="feelEnd"){ renderFeel(); return; } if(mode==="sage"){ renderSage(); return; } if(mode!=="cine"&&mode!=="end") $("#relaunch").hidden=$("#autocam").hidden=true; support.visible=mode==="cine"&&now<WEND; if(mode==="film"||mode==="filmEnd"){ renderFilm(P.t); return; } if(mode==="hop"||mode==="board"){ renderHop(); return; } if(mode==="cabin"){ renderCabin(); return; } if(mode==="cine"||mode==="end"||mode==="wait"){ renderCine(Math.min(now,CINE)); if(mode==="wait") $("#nextbtn").hidden=false; } else if(mode==="title"){ P.intro=0; renderExplore(); overlay(L.intro); ring.visible=false; } else renderExplore(); }
+function draw(){ if(!ready) return; $("#note").hidden=true; if(mode==="ending"){ fillEnding(); return; } if(mode==="tess"){ renderTess(); return; } if(mode==="feel"||mode==="feelEnd"){ renderFeel(); return; } if(mode==="sage"){ renderSage(); return; } if(mode==="reverie"){ renderDreaming(); return; } if(mode!=="cine"&&mode!=="end") $("#relaunch").hidden=$("#autocam").hidden=true; support.visible=mode==="cine"&&now<WEND; if(mode==="film"||mode==="filmEnd"){ renderFilm(P.t); return; } if(mode==="hop"||mode==="board"){ renderHop(); return; } if(mode==="cabin"){ renderCabin(); return; } if(mode==="cine"||mode==="end"||mode==="wait"){ renderCine(Math.min(now,CINE)); if(mode==="wait") $("#nextbtn").hidden=false; } else if(mode==="title"){ P.intro=0; renderExplore(); overlay(L.intro); ring.visible=false; } else renderExplore(); }
 
 // ---------- waking up in the void ----------
 const voidSky=new T.HemisphereLight(0xaab8ff,0x2a2038,1.7); voidScene.add(voidSky);
@@ -1333,17 +1343,17 @@ function renderLaunch(u){
 // Each open room can be flown to and lived in, and each one ends in its own way.
 // Five endings open the last door.
 let tessT=0, tessGoal=null, tessHover=null, tessIn=-1, tessDoor=0, tessNote=-9, tessLocked="", visit=null;
-const ENDS=["waiting","orbit","deck","empty","feeling","jung","augustine","plato"], LETTERS={waiting:"A",orbit:"B",deck:"C",empty:"D",feeling:"E",jung:"F",augustine:"G",plato:"H",last:"Z"};
+const ENDS=["waiting","orbit","deck","empty","feeling","jung","augustine","plato","piano","garden"], LETTERS={waiting:"A",orbit:"B",deck:"C",empty:"D",feeling:"E",jung:"F",augustine:"G",plato:"H",piano:"I",garden:"J",last:"Z"};
 let endings=new Set(); try{ const saved=JSON.parse(localStorage.getItem("sophia-endings")||"[]"); if(Array.isArray(saved)) endings=new Set(saved.filter((k)=>typeof k==="string")); }catch{}
 const collected=()=>ENDS.filter((id)=>endings.has(id)).length;
-// the piano is still a dream, and Han waits for a life with more in it; the last door stays open once earned
-const opens=(i)=>ROOMS[i]==="piano"||ROOMS[i]==="han"?false:ROOMS[i]==="last"?endings.has("last")||collected()===ENDS.length:true;
+// Han waits for a life with more in it; the last door stays open once earned
+const opens=(i)=>ROOMS[i]==="han"?false:ROOMS[i]==="last"?endings.has("last")||collected()===ENDS.length:true;
 const doorBox=$("#doors");
 const doorButtons=ROOMS.map((id,i)=>{ const b=document.createElement("button"); b.type="button"; b.dataset.room=id; doorBox.append(b);
   b.addEventListener("pointerdown",(e)=>e.stopPropagation());
   b.addEventListener("click",()=>pickRoom(i)); for(const on of ["pointerenter","focus"]) b.addEventListener(on,()=>{ tessHover=i; if(paused) draw(); });
   for(const off of ["pointerleave","blur"]) b.addEventListener(off,()=>{ tessHover=null; if(paused) draw(); }); return b; });
-function startTess(back=null){ $("main").classList.remove("launch"); leaveLaunch(); look.yaw=look.pitch=0; document.exitPointerLock?.(); mode="tess"; visit=null; tessGoal=tessHover=null; tessIn=-1; paused=false; keys.clear(); leap=null; auto=false; yay(false); say(); stopScore(); blush(0);
+function startTess(back=null){ needSophias(); dreamWait=null; $("main").classList.remove("launch"); leaveLaunch(); look.yaw=look.pitch=0; document.exitPointerLock?.(); mode="tess"; visit=null; tessGoal=tessHover=null; tessIn=-1; paused=false; keys.clear(); leap=null; auto=false; yay(false); say(); stopScore(); blush(0);
   tessT=back===null?0:TESS.choose+1; tessNote=-9;
   if(back===null) tess.home(); else { tess.eject(ROOMS.indexOf(back),tessT); sfx("zap"); }
   stage(5); r.compile(tess.scene,cam); // every shader now, not in the middle of the dive
@@ -1353,9 +1363,10 @@ function pickRoom(i){ if(mode!=="tess"||tessIn>=0||tessT<TESS.choose) return; au
   if(!opens(i)){ tessNote=tessT; tessLocked=ROOMS[i]; sfx("ting"); return; }
   tessGoal=i; sfx("hop"); }
 function enterRoom(id,visiting=false){
-  visit=visiting?id:null; $("#ending").hidden=true;
+  if(id!==dreamWait) dreamWait=null; visit=visiting?id:null; $("#ending").hidden=true;
   if(id==="feeling"){ startFeel(); return; }
   if(SAGES[id]){ startSage(id); return; }
+  if(id==="piano"||id==="garden"){ startDream(id); return; }
   if(id==="waiting"){ reset(); if(visiting){ Object.assign(P,{x:1.05,z:1.15,h:0.75,face:0.75,intro:1,third:true}); $("#view").textContent=L.first; } return; }
   if(id==="empty"){ startLaunch(); now=WEND+GATE+(visiting?DREAM.hall-0.6:-0.6); while(fired<events.length&&events[fired][0]<=now) fired++; setPlay("pause"); return; }
   startFilm(); if(id==="deck"){ P.t=FILM.read; play.reset(); }
@@ -1490,6 +1501,21 @@ function renderFeel(){
 vp.addEventListener("pointerup",(e)=>{ if(mode==="feel"&&!paused&&tapAt&&Math.hypot(e.clientX-tapAt[0],e.clientY-tapAt[1])<8){ poked=clock; noise(.1,90,5,.5); } });
 window.feelTest=(t)=>{ startFeel(); feelT=t; paused=true; renderFeel(); };
 // after the dot: the ring, the passage of hexagrams and the empty room
+// A slip in the wormhole: for a blink she is each of her other two selves. Twice, and briefly.
+const SLIPS=[9.3,DREAM.tunnel+1.7], SLIP=0.34;
+function otherSelves(d,her){
+  if(!sophias) return;
+  let who=null, k=0;
+  if(!reduced&&her.visible) for(const at of SLIPS) for(const [n,form] of [[0,sophias.anime],[1,sophias.kitsune]]){ const u=(d-at-n*SLIP)/SLIP; if(u>=0&&u<1){ who=form; k=u; } }
+  for(const form of [sophias.anime,sophias.kitsune]) if(form!==who&&form.root.parent===dream.scene) form.root.visible=false;
+  if(!who) return;
+  if(who.root.parent!==dream.scene) dream.scene.add(who.root);
+  const walking=who===sophias.kitsune;
+  who.root.visible=true; who.root.scale.setScalar(walking?1.2:1.18); who.root.position.set(her.x,her.y+(walking?0.04:-0.1),her.z); who.root.rotation.set(0,walking?-0.9:0,her.roll||0);
+  who.glow.value=Math.max(0,1-Math.min(k,1-k)*4)*0.85;
+  if(walking) who.pose(d,0); else { who.reset(); who.arms(); who.aim("LeftArm","LeftForeArm",who.out(V(0.8,-0.4,0))); who.aim("RightArm","RightForeArm",who.out(V(-0.8,-0.4,0))); }
+  fox.visible=false;
+}
 function renderDream(d){
   stage(4); const her=dream.update(d,cam,reduced,look);
   lens(48+(her.press||0)*9*(1+(her.squeeze||0))); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
@@ -1509,6 +1535,7 @@ function renderDream(d){
     if(her.squeeze){ const long=1+her.squeeze*0.24; fox.scale.set(1/Math.sqrt(long),long,1/Math.sqrt(long)); fox.position.y-=0.48*(long-1); } // the pressure pulls at her too
     fox.updateMatrixWorld(true); blush(hall?turned*0.6:0); blinkTail(hall?0.5*span(d,DREAM.tails,DREAM.tails+2):0.25,d);
   }
+  otherSelves(d,her);
   r.render(dream.scene,cam); fox.scale.setScalar(1);
 }
 function leaveLaunch(){ $("#ending").hidden=true; $("main").classList.remove("pilot"); stayReset(); $("#doors").hidden=true; cam.up.set(0,1,0); look.yaw=look.pitch=0; look.zoom=1; look.id=null; $("#autocam").hidden=true; $("#relaunch").hidden=true; ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
@@ -1693,9 +1720,9 @@ function smileMouth(amount){
 function renderPlay(){
   const s=play.state; stage(2); useRig("flight"); magic.update(-1,0,0); bust.visible=false; memoryBird.visible=false; toys.group.visible=true;
   const speed=s.vel.length(), t=s.t, calm=s.mode==="thanks", thanks=calm?s.thanksT:0, move=reduced?0:1;
-  const smile=Math.max(s.happy,s.hold*0.6,span(thanks,0.6,1.3));
+  const smile=Math.max(s.happy,s.hold*0.6,span(thanks,0.6,1.3)), bow=calm?bowing(thanks):0;
   pose({x:s.pos.x,z:s.pos.z,h:pi,time:t*1.5,lift:s.pos.y-0.48,spread:s.trick?.kind==="twirl"?Math.sin(pi*s.trick.k):Math.max(0,s.happy-0.5)*(1-s.hold),
-    mood:{Smile:smile,Surprised:s.mode==="chase"&&s.drag?0.5:0,Blink_Both:calm?span(thanks,2,2.3)*(1-span(thanks,3,3.3)):(s.happy>0.75?0.9:0)}});
+    mood:{Smile:smile,Surprised:s.mode==="chase"&&s.drag?0.5:0,Blink_Both:calm?Math.min(1,bow*1.6):(s.happy>0.75?0.9:0)}});
   // the whole body turns about her middle
   const centre=V(s.pos.x,s.pos.y,s.pos.z); fox.position.sub(centre).applyQuaternion(s.quat).add(centre); fox.quaternion.premultiply(s.quat); fox.updateMatrixWorld(true);
   const across=V(1,0,0).applyQuaternion(s.quat), up=V(0,1,0).applyQuaternion(s.quat), fwd=V(0,0,1).applyQuaternion(s.quat);
@@ -1708,12 +1735,15 @@ function renderPlay(){
   const paws_=s.hold>s.reach?s.hold:s.reach*(s.trick?0.4:1);
   if(paws_>0.02) for(const [name,side] of [["Left",1],["Right",-1]]){
     const open=0.12+(1-s.hold)*0.05; reach([B[name+"ForeArm"],B[name+"Arm"]],B[name+"Hand"],s.ball.clone().addScaledVector(across,side*open),paws_*0.95); }
-  if(thanks>2.9){ // and waves: from the bind pose, one bone at a time, so the sleeve never twists on itself
-    const k=span(thanks,2.9,3.25), out=across.clone().negate(), sway=Math.sin(t*11)*0.07*move;
+  const waving=span(thanks,1.1,1.45)*(1-span(thanks,2.5,2.9));
+  if(waving>0){ // first she waves: from the bind pose, one bone at a time, so the sleeve never twists on itself
+    const k=waving, out=across.clone().negate(), sway=Math.sin(t*11)*0.07*move;
     for(const name of ["RightArm","RightForeArm","RightHand"]) B[name].quaternion.slerp(rest.get(B[name]),k);
     fox.updateMatrixWorld(true);
     const aim=(bone,end,x,y,z)=>reach([bone],end,wp(bone).addScaledVector(out,x).addScaledVector(up,y).addScaledVector(fwd,z),k);
     aim(B.RightArm,B.RightForeArm,0.3,-0.07,0.14); aim(B.RightForeArm,B.RightHand,0.1+sway,0.27,0.1); }
+  // and last, the bow of "arigatō gozaimasu": from the waist, the head lowest of all
+  if(bow>0){ spin(B.Spine,across,0.13*bow); spin(B.Spine1,across,0.13*bow); spin(B.Neck,across,0.14*bow); spin(B.Head,across,0.2*bow); }
   const pull=clamp(speed*0.035,0,0.09)*move; fox.scale.set(1-pull*0.5,1+pull,1-pull*0.5); fox.updateMatrixWorld(true);
   smileMouth(smile);
   blush(smile*0.9); blinkTail(0.12+0.4*s.happy,t);
@@ -1722,7 +1752,7 @@ function renderPlay(){
   lens(tall?40:50); cam.position.set(s.pos.x*follow*(1-close),1.4-close*0.1,(tall?2.4:2.85)-close*(tall?0.4:0.9)); cam.lookAt(s.pos.x*(tall?0.8:0.35)*(1-close),(tall?1.38:1.25)-close*(tall?0.25:0.08),-0.8+close*0.6);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(cabin,cam); fox.scale.setScalar(1);
 }
-function playSounds(){ const names={catch:"hi",toss:"hop",trick:"uuh",hoop:"ting",bounce:"blip",thanks:"hum"}; for(const e of play.state.events.splice(0)){ sfx(names[e]); if(e==="thanks"){ yay(L.obrigada,2600); clip("obrigada",1.3); } } }
+function playSounds(){ const names={catch:"hi",toss:"hop",trick:"uuh",hoop:"ting",bounce:"blip",thanks:"hum",bow:"ting"}; for(const e of play.state.events.splice(0)){ sfx(names[e]); if(e==="thanks"){ yay(L.obrigada,2200); clip("obrigada",1.3); } if(e==="bow") yay(L.arigato,3000); } }
 function renderFilm(t){
   paws.forEach((g)=>g.visible=false); body.visible=false; ring.visible=false; fox.visible=ready; rocket.visible=false; fox.scale.setScalar(1);
   blush(0); const first=t<FILM.read;
@@ -1931,7 +1961,7 @@ function hopStep(dt){
   if(P.on&&P.on.pad&&!leap&&Math.hypot(P.x-FOOT.x,P.z-FOOT.z)<0.55) startBoard();
 }
 function landed(s){ const i=surfaces.indexOf(s); P.floor=s.y; if(i>P.at){ P.at=i; } if(s.m) s.vel+=1.3; sfx("land"); if(s.i!==undefined) sfx("note"+(s.i%7)); }
-function startLaunch(){ stayReset(); $("#doors").hidden=true; look.yaw=look.pitch=0; wasAboard=false; for(let i=0;i<celestial.count;i++) setTimeout(()=>celestial.canvas(i),600+i*900); document.exitPointerLock?.(); mode="cine"; now=WEND+0.001; fired=0; while(fired<events.length&&events[fired][0]<=now) fired++; keys.clear(); leap=null; yay(false); $("main").dataset.mode="cine"; $("main").classList.add("launch"); $("#nextbtn").hidden=true; }
+function startLaunch(){ stayReset(); needSophias(); $("#doors").hidden=true; look.yaw=look.pitch=0; wasAboard=false; for(let i=0;i<celestial.count;i++) setTimeout(()=>celestial.canvas(i),600+i*900); document.exitPointerLock?.(); mode="cine"; now=WEND+0.001; fired=0; while(fired<events.length&&events[fired][0]<=now) fired++; keys.clear(); leap=null; yay(false); $("main").dataset.mode="cine"; $("main").classList.add("launch"); $("#nextbtn").hidden=true; }
 function startCine(){ document.exitPointerLock?.(); pend.x=pend.y=0; yay(false); say(); edge=0; waveT=-1; from={...P}; mode="cine"; now=0; fired=0; keys.clear(); $("main").dataset.mode="cine"; setPlay("pause"); }
 function jump(){ if(paused) return; if(mode==="hop"){ if(!P.on||leap) return; P.vy=2.65; P.on=null; scratchT=-1; sfx("hop"); return; } if(mode!=="explore"||P.intro<1||P.y>0) return; P.vy=2.2; P.y=0.001; sfx("hop"); }
 
@@ -1997,7 +2027,7 @@ const SFX={
 function sfx(name){ if(ac&&soundOn) SFX[name](ac,master,ac.currentTime+0.01); }
 window.sfxPeak=async(name)=>{ const c=new OfflineAudioContext(1,32000*8,32000); SFX[name](c,c.destination,0); const d=(await c.startRendering()).getChannelData(0); let m=0; for(const v of d) m=Math.max(m,Math.abs(v)); return +m.toFixed(2); };
 let yayTimer=0;
-function yay(on,ms=1300){ clearTimeout(yayTimer); const y=$("#yay"); y.hidden=true; if(!on) return; y.textContent=on===true?"HIIIIIIIIIIII!":on; y.dataset.voice=on===L.won?"won":""; void y.offsetWidth; y.hidden=false; yayTimer=setTimeout(()=>y.hidden=true,ms); }
+function yay(on,ms=1300){ clearTimeout(yayTimer); const y=$("#yay"); y.hidden=true; if(!on) return; y.textContent=on===true?"HIIIIIIIIIIII!":on; y.dataset.voice=on===L.won?"won":on===L.arigato?"arigato":""; void y.offsetWidth; y.hidden=false; yayTimer=setTimeout(()=>y.hidden=true,ms); }
 const clips_={};
 function clip(name,gain=1){ const b=clips_[name]; if(!ac||!soundOn||!b) return; const s=ac.createBufferSource(), g=ac.createGain(); s.buffer=b; g.gain.value=gain; s.connect(g).connect(master); s.start(); }
 const events=[];
@@ -2097,6 +2127,41 @@ function renderSage(){
 }
 window.sageTest=(id,t)=>{ startSage(id); sageT=t; paused=true; renderSage(); };
 
+// ---------- the piano, and the garden ----------
+let reverieId="piano", reverieT=0;
+const REVERIE={piano:{end:CONCERT.end,marks:CONCERT.marks},garden:{end:GARDEN.end,marks:GARDEN.marks}};
+function startDream(id){
+  // this is asked again on every frame while she waits at the door
+  if(!sophias){ if(dreamWait===id) return; dreamWait=id; const from=mode; say(L.loading); needSophias().then((s)=>{ const still=dreamWait===id&&mode===from; if(still){ dreamWait=null; say(); if(s) startDream(id); else startTess(); } }); return; }
+  $("main").classList.remove("launch"); leaveLaunch(); look.yaw=look.pitch=0; document.exitPointerLock?.(); mode="reverie"; reverieId=id; reverieT=0; paused=false; keys.clear(); leap=null; auto=false; yay(false); say(); stopScore(); blush(0);
+  if(id==="piano") concert??=buildConcert(T,{sophias,notes:winterNotes(),celestial}); else garden??=buildGarden(T,{sophias});
+  r.compile((id==="piano"?concert:garden).scene,cam); // every shader before the first frame
+  $("main").dataset.mode="feel"; $("#nextbtn").hidden=true; $("#count").hidden=true; $("#tries").hidden=true; $("#note").hidden=true; $("#alt").hidden=true; $("#bar").style.width="0"; setPlay("pause"); renderDreaming(); }
+function reverieStep(dt){
+  const before=reverieT, {end}=REVERIE[reverieId]; reverieT+=dt;
+  if(reverieId==="piano"){ const at=soundOn&&music?music.at("winter"):null; const drift=at===null?null:at+CONCERT.lead-reverieT; if(drift!==null&&drift>-1.5) reverieT=Math.max(before+dt*0.5,reverieT+(drift>1.5?drift:drift*0.5)); } // the keys follow the sound, and never stop for it
+  else { const cue=(t,name)=>before<t&&reverieT>=t&&sfx(name); cue(GARDEN.meet-2.4,"hum"); cue(GARDEN.meet-1,"paper"); cue(GARDEN.meet,"ting"); cue(GARDEN.meet+0.5,"ting"); cue(GARDEN.stop+5.4,"hi"); }
+  renderDreaming(); $("#bar").style.width=(100*clamp(reverieT/end))+"%";
+  if(reverieT>=end) finishRoom(reverieId);
+}
+function renderDreaming(){
+  const {end,marks}=REVERIE[reverieId], t=Math.min(reverieT,end), dreamt=reverieId==="piano"?concert:garden;
+  if(inVoid!==reverieId){ inVoid=reverieId; dreamt.scene.add(fox); leaf.visible=false; }
+  const wide=reverieId==="piano"?50:46;
+  cam.fov=cam.aspect<0.95?Math.min(76,360/pi*Math.atan(Math.tan(wide*pi/360)*Math.min(1.75,0.95/cam.aspect))):wide-6; cam.far=60; cam.updateProjectionMatrix();
+  const out=dreamt.update(t,cam,reduced,look); cam.updateMatrixWorld();
+  useRig("flight"); fox.visible=false;
+  if(out?.mascot&&ready){ const her=out.mascot; fox.visible=true; fox.scale.setScalar(0.55);
+    pose({x:her.x,z:her.z,h:Math.atan2(her.x,her.z-0.3),time:t,sit:1,lift:her.y-0.16,look:her.sway*0.25,mood:{Smile:Math.max(0.3,her.smile),Curious:0.3}});
+    spin(B.POC_TailBase,V(0,1,0),her.sway*0.5); spin(B.POC_Tail_02,V(0,1,0),her.sway*0.35); fox.updateMatrixWorld(true); blinkTail(0.25,t); }
+  r.render(dreamt.scene,cam); fox.scale.setScalar(1);
+  $("#black").style.opacity=Math.max(1-span(t,0,1.4),span(t,end-1.2,end));
+  let cap="", a=0;
+  marks.forEach((x0,i)=>{ const v=line(t,x0,Math.min(x0+6.5,(marks[i+1]??end)-0.4)); if(v){cap=L.reverie[reverieId][i];a=v;} });
+  overlay(cap,0,0,false,a); $("#hint").hidden=true;
+}
+window.reverieTest=async(id,t,o)=>{ await needSophias(); startDream(id); reverieT=t; if(o) Object.assign(look,o); paused=true; renderDreaming(); };
+
 // ---------- the soundtrack ----------
 let music=null;
 const cueAt=(piece,more)=>({piece,...more});
@@ -2107,6 +2172,7 @@ function cueFor(){
   if(mode==="tess") return cueAt("prelude",{shift:-5,volume:0.8});
   if(mode==="ending") return cueAt("gymnopedie",{volume:0.8});
   if(mode==="feel"||mode==="feelEnd") return cueAt("clair",{volume:0.75});
+  if(mode==="reverie"){ if(reverieId==="garden") return cueAt("clair",{shift:2,volume:0.9}); return reverieT<CONCERT.lead||reverieT>CONCERT.end-1.5?null:cueAt("winter",{from:Math.max(0,reverieT-CONCERT.lead-0.2),volume:1}); }
   if(mode==="sage") return sageId==="plato"?cueAt("prelude",{shift:-5,volume:0.9}):cueAt(sageId==="jung"?"gymnopedie":"arabesque",{shift:-3,volume:0.7});
   if(mode==="film"||mode==="filmEnd") return cueAt(P.t<FILM.read?"clair":"arabesque");
   if(mode==="hop"||mode==="wait"||mode==="board") return cueAt("gymnopedie",{shift:-3,volume:0.8});
@@ -2140,6 +2206,7 @@ function advance(dt){
   if(mode==="tess"){ tessStep(dt); return; }
   if(mode==="feel"){ feelStep(dt); return; }
   if(mode==="sage"){ sageStep(dt); return; }
+  if(mode==="reverie"){ reverieStep(dt); return; }
   if(mode==="cabin"){ if(cabinStep(dt)) renderCabin(); return; }
   if(mode==="explore"){ walkStep(dt); if(mode==="explore") renderExplore(); return; }
   if(stay.play>=0){ const s=play.state; stay.play+=dt; if((s.t>=PLAY&&s.idle>=5)||s.t>=75) play.thank(); play.step(dt); playSounds(); if(s.done) onward(); else renderCine(Math.min(now,CINE)); return; }
@@ -2224,7 +2291,7 @@ const flying=()=>$("main").classList.contains("launch");
 // inside the ship a mouse only has to move; elsewhere, and on touch, it is a drag
 const turnView=(dx,dy)=>{ swing(dx,dy); if(paused||mode==="filmEnd"||mode==="end") draw(); };
 const playing_=()=>stay.play>=0||(mode==="film"&&P.t>=FILM.read);
-const viewable=()=>!playing_()&&(flying()||aboardShip()||fainted())||(mode==="tess"&&tessIn<0)||mode==="feel"||mode==="feelEnd"||mode==="sage";
+const viewable=()=>!playing_()&&(flying()||aboardShip()||fainted())||(mode==="tess"&&tessIn<0)||mode==="feel"||mode==="feelEnd"||mode==="sage"||mode==="reverie";
 vp.addEventListener("pointerdown",(e)=>{ if(viewable()&&e.target.tagName!=="BUTTON"){ look.id=e.pointerId; look.x=e.clientX; look.y=e.clientY; try{ vp.setPointerCapture(e.pointerId); }catch{} } });
 vp.addEventListener("pointermove",(e)=>{ if(!viewable()) return; if(document.pointerLockElement===vp) turnView(e.movementX,e.movementY); else if(look.id===e.pointerId){ turnView(e.clientX-look.x,e.clientY-look.y); look.x=e.clientX; look.y=e.clientY; } else if(e.pointerType==="mouse"&&!e.buttons&&e.target.tagName!=="BUTTON"&&aboardShip()) turnView(clamp(e.movementX,-40,40),clamp(e.movementY,-40,40)); });
 for(const n of ["pointerup","pointercancel"]) vp.addEventListener(n,(e)=>{ if(look.id===e.pointerId) look.id=null; });

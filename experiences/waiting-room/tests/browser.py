@@ -3,11 +3,24 @@
 Run `npm run build` first. Requires Python Playwright with Chromium.
 """
 import math
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-PAGE = (Path(__file__).resolve().parents[1] / "dist" / "index.html").as_uri()
 SHOTS = Path(__file__).resolve().parents[1] / "dist"
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+# the models are separate files, so the page is served as it is online, not opened from disk
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(SHOTS)))
+threading.Thread(target=server.serve_forever, daemon=True).start()
+PAGE = f"http://127.0.0.1:{server.server_port}/index.html"
 SURFACES = [(0, 0), (0.3, -1.55), (-0.45, -2.9), (0.25, -4.2), (0.85, -5.5),
             (0.05, -6.7), (-0.6, -8.0), (0, -9.3), (0, -11.0)]
 
