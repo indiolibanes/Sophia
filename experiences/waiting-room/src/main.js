@@ -16,6 +16,7 @@ import {wearMascotBody} from "./mascot-body.mjs";
 import {prepareDressing, emptySuit} from "./dressing.mjs";
 import {createPlay, buildToys, TRICK_NAMES, THANKS} from "./play.mjs";
 import {buildFeeling, FEEL, beats} from "./feeling.mjs";
+import {buildSages, SAGES} from "./sages.mjs";
 import {buildHelmetBubble} from "./helmet-bubble.mjs";
 import {buildOrbitReading} from "./orbit-reading.js";
 import {buildRecDeck} from "./rec-deck.js";
@@ -868,7 +869,7 @@ const VOICES={deja:"whisper",think:"whisper",crumple:"whisper",intro:"whisper",s
 // A word between asterisks takes the accent colour.
 function writeCaption(el,text){
   if(el.dataset.line===text) return; el.dataset.line=text;
-  el.dataset.voice=L.dream?.includes(text)?"whisper":VOICES[Object.keys(VOICES).find((k)=>L[k]===text)]??"toon"; // the empty room speaks quietly
+  el.dataset.voice=L.tao?.includes(text)?"glam":L.dream?.includes(text)?"whisper":VOICES[Object.keys(VOICES).find((k)=>L[k]===text)]??"toon"; // the empty room speaks quietly
   const span=(cls,content="")=>{ const s=document.createElement("span"); s.className=cls; s.textContent=content; return s; };
   const art=span("art"); art.setAttribute("aria-hidden","true");
   const step=Math.min(28,650/Math.max(1,text.length)), total=text.replaceAll(" ","").length; let n=0;
@@ -956,7 +957,7 @@ function dissolve(t,outside){
   hidden.forEach((o)=>o.visible=false); scene.background=null; fox.visible=ready; r.autoClear=false; r.clearDepth(); r.render(scene,cam);
   r.autoClear=true; scene.background=bg; hidden.forEach((o)=>o.visible=true); island.visible=false;
 }
-function draw(){ if(!ready) return; $("#note").hidden=true; if(mode==="ending"){ fillEnding(); return; } if(mode==="tess"){ renderTess(); return; } if(mode==="feel"||mode==="feelEnd"){ renderFeel(); return; } if(mode!=="cine"&&mode!=="end") $("#relaunch").hidden=$("#autocam").hidden=true; support.visible=mode==="cine"&&now<WEND; if(mode==="film"||mode==="filmEnd"){ renderFilm(P.t); return; } if(mode==="hop"||mode==="board"){ renderHop(); return; } if(mode==="cabin"){ renderCabin(); return; } if(mode==="cine"||mode==="end"||mode==="wait"){ renderCine(Math.min(now,CINE)); if(mode==="wait") $("#nextbtn").hidden=false; } else if(mode==="title"){ P.intro=0; renderExplore(); overlay(L.intro); ring.visible=false; } else renderExplore(); }
+function draw(){ if(!ready) return; $("#note").hidden=true; if(mode==="ending"){ fillEnding(); return; } if(mode==="tess"){ renderTess(); return; } if(mode==="feel"||mode==="feelEnd"){ renderFeel(); return; } if(mode==="sage"){ renderSage(); return; } if(mode!=="cine"&&mode!=="end") $("#relaunch").hidden=$("#autocam").hidden=true; support.visible=mode==="cine"&&now<WEND; if(mode==="film"||mode==="filmEnd"){ renderFilm(P.t); return; } if(mode==="hop"||mode==="board"){ renderHop(); return; } if(mode==="cabin"){ renderCabin(); return; } if(mode==="cine"||mode==="end"||mode==="wait"){ renderCine(Math.min(now,CINE)); if(mode==="wait") $("#nextbtn").hidden=false; } else if(mode==="title"){ P.intro=0; renderExplore(); overlay(L.intro); ring.visible=false; } else renderExplore(); }
 
 // ---------- waking up in the void ----------
 const voidSky=new T.HemisphereLight(0xaab8ff,0x2a2038,1.7); voidScene.add(voidSky);
@@ -966,7 +967,7 @@ const leaf=new T.Group(); voidScene.add(leaf); leaf.visible=false;
   const m=new T.Mesh(geo,new T.MeshLambertMaterial({color:0xe9e2cc,flatShading:true,side:T.DoubleSide})); m.rotation.x=-pi/2; m.position.y=-0.04; leaf.add(m); }
 const island=leaf.clone(); island.visible=false; scene.add(island); // the last scrap of floor under her
 let inVoid=false;
-function stage(v){ if(v===inVoid) return; inVoid=v; const to=v===6?feeling.scene:v===5?tess.scene:v===4?dream.scene:v===3?reading.scene:v===2?cabin:v?voidScene:scene; to.add(fox,tailLight,support,...flares); leaf.visible=v===true; if(sheet) sheet.visible=!v; }
+function stage(v){ if(v===inVoid) return; inVoid=v; cam.far=v===5?150:40; cam.updateProjectionMatrix(); const to=v===6?feeling.scene:v===5?tess.scene:v===4?dream.scene:v===3?reading.scene:v===2?cabin:v?voidScene:scene; to.add(fox,tailLight,support,...flares); leaf.visible=v===true; if(sheet) sheet.visible=!v; }
 // While she lies there the viewer may walk round her: drag to turn and to rise.
 const FAINT=[FALL+0.6,WAKE+5];
 const fainted=()=>mode==="cine"&&now>=FAINT[0]&&now<FAINT[1];
@@ -1205,9 +1206,17 @@ function nextPlane(){ pilot.plane=(pilot.plane+1)%3; look.yaw=look.pitch=0; sfx(
 // the ship goes where she steers it, and the camera keeps the chosen angle on it
 function pilotView(u){
   const ease_=span(u,PILOT[0],PILOT[0]+1.2), near=span(u,DOT-8,DOT-0.4);
-  mouth.update(u>=DOT?0:near,spaceCam,reduced?0:u);
+  const plunge=span(u,DOT-6,DOT-0.15);
+  mouth.update(u>=DOT?0:near,spaceCam,reduced?0:u,plunge);
   if(u<PILOT[0]||u>=PILOT[1]) return;
-  rocket.position.x+=pilot.x*ease_; rocket.position.y+=pilot.y*ease_; rocket.rotation.z+=(pilot.vy*0.07-pilot.vx*0.09)*ease_;
+  rocket.position.x+=pilot.x*ease_*(1-plunge); rocket.position.y+=pilot.y*ease_*(1-plunge); rocket.rotation.z+=(pilot.vy*0.07-pilot.vx*0.09)*ease_*(1-plunge);
+  const eye_=mouth.object.position.clone(), rim=eye_.clone().add(V(-0.28,-0.22,0.5));
+  if(plunge>0){ // caught by it: the ship turns in, is drawn out long, and all but crosses
+    const pull=plunge*plunge*(3-2*plunge), toward=Math.atan2(-(eye_.x-rocket.position.x),eye_.y-rocket.position.y);
+    rocket.position.lerp(rim,pull); rocket.rotation.z+=(toward-rocket.rotation.z)*span(u,DOT-6,DOT-3.5);
+    const small=rocket.scale.x*(1-0.62*span(u,DOT-2.2,DOT)), long=1+1.1*span(u,DOT-1.8,DOT);
+    rocket.scale.set(small/Math.sqrt(long),small*long,small/Math.sqrt(long));
+    if(!reduced) rocket.position.x+=Math.sin(u*47)*0.025*plunge*plunge; }
   const ship=rocket.position, h=rocket.rotation.z, ahead=V(-Math.sin(h),Math.cos(h),0), tall=cam.aspect<1;
   const views=[null,
     [ship.clone().addScaledVector(ahead,-2.6).add(V(0,0.55,tall?3.4:2.3)), ship.clone().addScaledVector(ahead,1.6)],
@@ -1216,7 +1225,10 @@ function pilotView(u){
   const wide=spaceCam.position.clone(), middle=wide.clone().addScaledVector(spaceCam.getWorldDirection(V()),wide.distanceTo(ship));
   const eye=wide.clone().multiplyScalar(pilot.mix[0]), aim=middle.clone().multiplyScalar(pilot.mix[0]);
   for(const i of [1,2]){ eye.addScaledVector(views[i][0],pilot.mix[i]); aim.addScaledVector(views[i][1],pilot.mix[i]); }
-  const back=span(u,DOT-1.4,DOT); spaceCam.position.copy(eye.lerp(wide,back)); spaceCam.lookAt(aim.lerp(middle,back));
+  // the camera follows it in
+  const follow=span(u,DOT-6.5,DOT-1.5);
+  eye.lerp(eye_.clone().add(V(-0.9,-0.55,tall?7.5:5.2-1.4*span(u,DOT-2,DOT))),follow); aim.lerp(eye_.clone().add(V(-0.25,-0.16,0)),follow);
+  spaceCam.position.copy(eye); spaceCam.lookAt(aim);
 }
 
 // Two places in the voyage where nothing hurries: the whole Earth, seen from outside or
@@ -1266,6 +1278,9 @@ function warmPlay(){
   cam.position.set(0,1.4,2.6); cam.lookAt(0,1.2,-0.8); cam.updateMatrixWorld(); r.compile(cabin,cam); r.render(cabin,cam);
   toys.group.visible=false; smileMouth(0);
 }
+// the room's own lines, and between them the old master's
+const DREAM_LINES=[[10,15],[19.5,23.6],[28,33],[37,42],[46.5,50.6]];
+const TAO_LINES=[[15.4,19.2],[23.9,27.8],[33.4,36.8],[42.4,46.2],[51,55.6]];
 function renderLaunch(u){
   if(u<1.2||(u>=ORBIT-0.4&&u<ORBIT+0.2)) warmPlay();
   if(stay.play>=0){ showTries(false); $("main").classList.add("launch"); playScene(); return; }
@@ -1301,41 +1316,46 @@ function renderLaunch(u){
   else if(passing!==null) tag.textContent=L.bodies[passing];
   else if(seen) tag.textContent=L.voyager;
   $("#black").style.opacity=Math.max(1-span(u,0,1.4),span(u,FLY-0.7,FLY)*(1-span(u,FLY,FLY+1)),span(u,CABIN-0.6,CABIN)*(1-span(u,CABIN,CABIN+0.8)),span(u,ORBIT-0.6,ORBIT)*(1-span(u,ORBIT,ORBIT+0.9)),
-    span(u,SATURN_AT-0.9,SATURN_AT)*(1-span(u,SATURN_AT,SATURN_AT+1.2)),span(u,DOT-1.2,DOT)*(1-span(u,DOT,DOT+1.6)),span(u,GATE-0.7,GATE)*(1-span(u,GATE,GATE+0.6)),span(u,GATE+DREAM.hall-0.5,GATE+DREAM.hall)*(1-span(u,GATE+DREAM.hall,GATE+DREAM.hall+0.9)),span(u,WRITE-1.4,WRITE),memory.blackout);
+    span(u,SATURN_AT-0.9,SATURN_AT)*(1-span(u,SATURN_AT,SATURN_AT+1.2)),span(u,DOT-0.45,DOT)*(1-span(u,DOT,DOT+1.6)),span(u,GATE-0.7,GATE)*(1-span(u,GATE,GATE+0.6)),span(u,GATE+DREAM.hall-0.5,GATE+DREAM.hall)*(1-span(u,GATE+DREAM.hall,GATE+DREAM.hall+0.9)),span(u,WRITE-1.4,WRITE),memory.blackout);
   writing(u); voyageButtons();
   if(u>=ORBIT&&clock-stay.back<0.8) $("#black").style.opacity=1-(clock-stay.back)/0.8;
   const steer=u>=PILOT[0]&&u<PILOT[1]&&mode==="cine"; $("main").classList.toggle("pilot",steer);
   $("#nextbtn").hidden=mode!=="end"; $("#hint").hidden=!((aboard&&u<CABIN+5.5)||(steer&&u<PILOT[0]+7)); $("#hint").textContent=steer?($("main").classList.contains("touch")||matchMedia("(pointer:coarse)").matches?L.pilotTouch:L.pilotHint):L.lookHint;
   let cap="", a=0;
   for(const [x0,x1,key_] of [[0.8,3.2,"window"],[ORBIT+2,ORBIT+8,"orbit"],[58,63,"journey"],[DOT-7,DOT-1.4,"ahead"],[DOT+2,GATE-0.3,"dot"],[DONE-2,999,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
-  [[10,15],[19.5,23.5],[24.5,29.8],[31,35.8],[38.5,42.5]].forEach(([x0,x1],i)=>{ const v=line(u,GATE+DREAM.ride+x0,GATE+DREAM.ride+x1); if(v){cap=L.dream[i];a=v;} });
-  { const v=line(u,GATE+2.5,GATE+8); if(v){cap=L.ride;a=v;} }
+  DREAM_LINES.forEach(([x0,x1],i)=>{ const v=line(u,GATE+DREAM.ride+x0,GATE+DREAM.ride+x1); if(v){cap=L.dream[i];a=v;} });
+  TAO_LINES.forEach(([x0,x1],i)=>{ const v=line(u,GATE+DREAM.ride+x0,GATE+DREAM.ride+x1); if(v){cap=L.tao[i];a=v;} });
+  { const v=line(u,GATE+2.5,GATE+7.6); if(v){cap=L.ride;a=v;} }
+  { const v=line(u,GATE+8,GATE+13.6); if(v){cap=L.trip;a=v;} }
   overlay(cap,0,0,false,a);
 }
 // ---------- the tesseract: every room there could be, and the few that open ----------
 // Each open room can be flown to and lived in, and each one ends in its own way.
 // Five endings open the last door.
-let tessT=0, tessGoal=null, tessHover=null, tessIn=-1, tessDoor=0, tessNote=-9, visit=null;
-const ENDS=ROOMS.slice(0,5), LETTERS={waiting:"A",orbit:"B",deck:"C",empty:"D",feeling:"E",last:"Z"};
+let tessT=0, tessGoal=null, tessHover=null, tessIn=-1, tessDoor=0, tessNote=-9, tessLocked="", visit=null;
+const ENDS=["waiting","orbit","deck","empty","feeling","jung","augustine","plato"], LETTERS={waiting:"A",orbit:"B",deck:"C",empty:"D",feeling:"E",jung:"F",augustine:"G",plato:"H",last:"Z"};
 let endings=new Set(); try{ const saved=JSON.parse(localStorage.getItem("sophia-endings")||"[]"); if(Array.isArray(saved)) endings=new Set(saved.filter((k)=>typeof k==="string")); }catch{}
 const collected=()=>ENDS.filter((id)=>endings.has(id)).length;
-const opens=(i)=>ROOMS[i]==="piano"?false:ROOMS[i]==="last"?collected()===ENDS.length:true;
+// the piano is still a dream, and Han waits for a life with more in it; the last door stays open once earned
+const opens=(i)=>ROOMS[i]==="piano"||ROOMS[i]==="han"?false:ROOMS[i]==="last"?endings.has("last")||collected()===ENDS.length:true;
 const doorBox=$("#doors");
 const doorButtons=ROOMS.map((id,i)=>{ const b=document.createElement("button"); b.type="button"; b.dataset.room=id; doorBox.append(b);
   b.addEventListener("pointerdown",(e)=>e.stopPropagation());
   b.addEventListener("click",()=>pickRoom(i)); for(const on of ["pointerenter","focus"]) b.addEventListener(on,()=>{ tessHover=i; if(paused) draw(); });
   for(const off of ["pointerleave","blur"]) b.addEventListener(off,()=>{ tessHover=null; if(paused) draw(); }); return b; });
 function startTess(back=null){ $("main").classList.remove("launch"); leaveLaunch(); look.yaw=look.pitch=0; document.exitPointerLock?.(); mode="tess"; visit=null; tessGoal=tessHover=null; tessIn=-1; paused=false; keys.clear(); leap=null; auto=false; yay(false); say(); stopScore(); blush(0);
-  tessT=back===null?0:TESS.choose+1; tess.home(back===null?null:ROOMS.indexOf(back));
+  tessT=back===null?0:TESS.choose+1; tessNote=-9;
+  if(back===null) tess.home(); else { tess.eject(ROOMS.indexOf(back),tessT); sfx("zap"); }
   stage(5); r.compile(tess.scene,cam); // every shader now, not in the middle of the dive
   $("main").dataset.mode="tess"; $("#nextbtn").hidden=true; $("#count").hidden=true; $("#tries").hidden=true; $("#note").hidden=true; $("#bar").style.width="0"; setPlay("pause"); renderTess(); }
 // she is sent to a door; a locked one only says so
 function pickRoom(i){ if(mode!=="tess"||tessIn>=0||tessT<TESS.choose) return; audio(); paused=false; setPlay("pause");
-  if(!opens(i)){ tessNote=tessT; sfx("ting"); return; }
+  if(!opens(i)){ tessNote=tessT; tessLocked=ROOMS[i]; sfx("ting"); return; }
   tessGoal=i; sfx("hop"); }
 function enterRoom(id,visiting=false){
   visit=visiting?id:null; $("#ending").hidden=true;
   if(id==="feeling"){ startFeel(); return; }
+  if(SAGES[id]){ startSage(id); return; }
   if(id==="waiting"){ reset(); if(visiting){ Object.assign(P,{x:1.05,z:1.15,h:0.75,face:0.75,intro:1,third:true}); $("#view").textContent=L.first; } return; }
   if(id==="empty"){ startLaunch(); now=WEND+GATE+(visiting?DREAM.hall-0.6:-0.6); while(fired<events.length&&events[fired][0]<=now) fired++; setPlay("pause"); return; }
   startFilm(); if(id==="deck"){ P.t=FILM.read; play.reset(); }
@@ -1375,9 +1395,10 @@ function renderTess(){
   if(fox.visible){ const move=clamp(her.speed/3);
     // weightless: the arms float out, the knees fold unevenly and the whole body turns over slowly
     const float=reduced?0:1, wave=(f,o)=>Math.sin(tessT*f+o)*float;
-    pose({x:her.x,z:her.z,h:her.h,time:tessT,lift:her.y-0.45,spread:0.62+0.22*wave(0.8,0)+0.1*move,mood:{Smile:0.4+0.4*whole,Curious:tessHover!==null?0.4:0,Surprised:span(tessT,TESS.choose,TESS.choose+0.4)*(1-span(tessT,TESS.choose+1.4,TESS.choose+2))}});
+    pose({x:her.x,z:her.z,h:her.h,time:tessT,lift:her.y-0.45,spread:0.62+0.22*wave(0.8,0)+0.1*move,mood:{Smile:0.4+0.4*whole,Curious:tessHover!==null?0.4:0,Surprised:Math.max(Math.min(1,her.thrown*2),span(tessT,TESS.choose,TESS.choose+0.4)*(1-span(tessT,TESS.choose+1.4,TESS.choose+2)))}});
     const fwd=V(-Math.sin(her.h),0,-Math.cos(her.h)), across=V(1,0,0).applyAxisAngle(V(0,1,0),her.h+pi), centre=V(her.x,her.y,her.z);
-    const lean=new T.Quaternion().setFromAxisAngle(V().crossVectors(V(0,1,0),fwd).normalize(),move*0.75);
+    const lean=new T.Quaternion().setFromAxisAngle(V().crossVectors(V(0,1,0),fwd).normalize(),move*0.75*(1-her.thrown));
+    lean.premultiply(new T.Quaternion().setFromAxisAngle(across,her.thrown*her.thrown*pi*6*float));
     const cartwheel=span(tessT%11,6.2,9.8)*pi*2*float;
     lean.multiply(new T.Quaternion().setFromAxisAngle(fwd,wave(0.41,0.6)*0.38+cartwheel)).multiply(new T.Quaternion().setFromAxisAngle(across,wave(0.31,2)*0.3));
     fox.position.sub(centre).applyQuaternion(lean).add(centre); fox.quaternion.premultiply(lean); fox.updateMatrixWorld(true);
@@ -1395,7 +1416,9 @@ function renderTess(){
   // each name sits under its door, or waits at the edge of the screen pointing to it
   const open=tessT>=TESS.choose&&tessIn<0&&mode==="tess"; doorBox.hidden=!open;
   $("main").classList.toggle("pilot",open);
+  $("#hint").hidden=!(open&&tessT<TESS.choose+9); $("#hint").textContent=$("main").classList.contains("touch")||matchMedia("(pointer:coarse)").matches?L.roomsTouch:L.roomsHint;
   if(open){ const c=r.domElement, v=V(), taken=[], bottomPad=72, pad=$("#pad"), padRight=pad.offsetWidth?pad.offsetLeft+pad.offsetWidth+6:0;
+    const tip=$("#hint"); if(!tip.hidden&&tip.offsetWidth){ const a_=tip.getBoundingClientRect(), b_=c.getBoundingClientRect(); taken.push([a_.left+a_.width/2-b_.left,a_.top-b_.top,a_.width/2,a_.height]); }
     tess.doors.forEach((d,i)=>{ const b=doorButtons[i], id=ROOMS[i], isOpen=opens(i); b.hidden=!d.group.visible; if(b.hidden) return;
       if(isOpen) b.removeAttribute("aria-disabled"); else b.setAttribute("aria-disabled","true");
       v.set(0,-0.78,0); d.group.localToWorld(v); const behind=v.clone().applyMatrix4(cam.matrixWorldInverse).z>0; v.project(cam);
@@ -1404,24 +1427,27 @@ function renderTess(){
       const label=(isOpen?"":"🔒 ")+L.rooms[i]+(endings.has(id)?" · "+LETTERS[id]+" ✓":""); if(b.textContent!==label) b.textContent=label;
       const half=b.offsetWidth/2+6, cx=clamp(x,half,Math.max(half,c.clientWidth-half)), off=behind||x!==cx||y<56||y>c.clientHeight-bottomPad;
       const floor=padRight&&c.offsetLeft+cx-half<padRight?pad.offsetTop-c.offsetTop-44:c.clientHeight-bottomPad;
-      let cy=clamp(y,56,Math.max(56,floor));
-      const free=(at)=>at>=56&&at<=floor&&!taken.some(([px,py,pw])=>Math.abs(at-py)<40&&Math.abs(cx-px)<pw+half-6);
-      for(let k=0;k<12&&!free(cy);k++){ const at=cy+(k%2?-1:1)*44*((k>>1)+1); if(free(at)){ cy=at; break; } }
-      taken.push([cx,cy,half]);
-      b.classList.toggle("far",off); b.style.left=(c.offsetLeft+cx)+"px"; b.style.top=(c.offsetTop+cy)+"px"; }); }
+      let cy=clamp(y,56,Math.max(56,floor)), bx=cx; const tall_=b.offsetHeight||36;
+      const low=(at)=>padRight&&c.offsetLeft+at-half<padRight?pad.offsetTop-c.offsetTop-44:c.clientHeight-bottomPad;
+      const free=(px_,py_)=>py_>=56&&py_<=low(px_)&&px_>=half&&px_<=c.clientWidth-half&&!taken.some(([px,py,pw,ph])=>py_<py+ph+3&&py_+tall_+3>py&&Math.abs(px_-px)<pw+half-4);
+      // the nearest clear spot: up or down first, then to either side
+      if(!free(bx,cy)){ const spots=[]; for(const col of [0,-1,1,-2,2,-3,3]) for(let k=-14;k<=14;k++) spots.push([cx+col*(half*2+2),cy+k*22,Math.abs(col)*half*1.6+Math.abs(k)*22]);
+        const spot=spots.sort((m,n)=>m[2]-n[2]).find(([sx,sy])=>free(sx,sy)); if(spot) [bx,cy]=spot; }
+      taken.push([bx,cy,half,tall_]);
+      b.classList.toggle("far",off); b.style.left=(c.offsetLeft+bx)+"px"; b.style.top=(c.offsetTop+cy)+"px"; }); }
   $("#black").style.opacity=Math.max(1-span(tessT,0,0.6),tessIn<0||ROOMS[tessDoor]==="last"?0:span(tessT-tessIn,TESS.fly-0.7,TESS.fly));
   let cap="", a=0;
   for(const [x0,x1,key_] of [[0.8,TESS.dive,0],[TESS.dive+0.6,TESS.choose+2.6,1]]){ const v=line(tessT,x0,x1); if(v){cap=L.tess[key_];a=v;} }
   if(whole>0){ cap=L.tess[3]; a=span(tessT,tessIn+0.8,tessIn+1.6); }
-  else if(tessT-tessNote<3){ cap=L.tess[2]; a=1; }
+  else if(tessT-tessNote<(tessLocked==="han"?5.5:3)){ cap=tessLocked==="han"?L.han:L.tess[2]; a=1; }
   overlay(cap,0,0,false,a);
-  $("#hint").hidden=!(open&&tessT<TESS.choose+9); $("#hint").textContent=$("main").classList.contains("touch")||matchMedia("(pointer:coarse)").matches?L.roomsTouch:L.roomsHint;
 }
 // a tap on any other cell of the lattice finds it locked
 function knock(e){ if(mode!=="tess"||tessIn>=0||tessT<TESS.choose) return; const box_=r.domElement.getBoundingClientRect(), ray=new T.Raycaster();
   ray.setFromCamera(new T.Vector2((e.clientX-box_.left)/box_.width*2-1,1-(e.clientY-box_.top)/box_.height*2),cam);
   const hit_=tess.doors.findIndex((d)=>d.group.visible&&ray.intersectObject(d.picture).length);
-  if(hit_>=0) pickRoom(hit_); else { tessNote=tessT; tessGoal=null; sfx("ting"); } }
+  if(hit_>=0) pickRoom(hit_); else { tessNote=tessT; tessLocked=""; tessGoal=null; sfx("ting"); } }
+window.ejectTest=(id,after)=>{ startTess(id); const from=tessT; for(let k=0;k<Math.round(after*30);k++){ tessT+=1/30; tess.step(1/30,{f:0,s:0},look,null,opens); renderTess(); } paused=true; renderTess(); };
 window.tessTest=(t,o={})=>{ startTess(); tessT=t; tessHover=o.hover??null; if(o.look) Object.assign(look,o.look); if(o.door!==undefined) tess.home(o.door); paused=true; renderTess(); };
 window.endingTest=(id,ids)=>{ if(ids) endings=new Set(ids); startTess(id); paused=true; finishRoom(id); };
 // ---------- the room of what is felt ----------
@@ -1441,11 +1467,12 @@ function feelStep(dt){
 }
 function renderFeel(){
   const t=Math.min(feelT,FEEL.end); stage(6); lens(46);
-  const her=feeling.update(t,cam,reduced,look,Math.max(0,1-(clock-poked)*2));
+  const her=feeling.update(t,cam,reduced,look,Math.max(0,1-(clock-poked)*2),{emotions:L.emotions,knowFeel:L.knowFeel});
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); useRig(visit?"flight":"mascot"); fox.visible=ready;
   if(fox.visible){
     pose({x:her.x,z:her.z,h:pi-her.turn,time:t,lift:her.y,spread:Math.max(her.startled*0.5,her.whole*(1-her.paws)*0.5,0.12),
-      mood:{Surprised:her.startled,Blink_Both:her.shut,Smile:Math.max(her.lean,her.whole,her.remember*0.6,span(t,FEEL.emotion+4.8,FEEL.emotion+5.6)*(1-her.notice))}});
+      mood:{Surprised:Math.max(her.startled,her.emotion===0||her.emotion===4?0.8:0),Blink_Both:Math.max(her.shut,her.emotion===5||her.emotion===2?0.5:0),Curious:her.split*(1-her.broken),
+        Smile:her.emotion>=0?(her.emotion===1||her.emotion===7?1:0):Math.max(her.lean,her.whole,her.broken,her.remember*0.6*(1-her.split),span(t,FEEL.emotion+4.8,FEEL.emotion+5.6)*(1-her.notice))}});
     if(her.paws>0.01){ const chest=V(her.x,her.y+0.6,her.z+0.24); // a paw over her heart, then both
       reach([B.LeftForeArm,B.LeftArm],B.LeftHand,chest.clone().add(V(0.07,0,0)),her.paws);
       reach([B.RightForeArm,B.RightArm],B.RightHand,chest.clone().add(V(-0.07,0,0)),her.paws*her.paws); }
@@ -1457,7 +1484,7 @@ function renderFeel(){
   const tag=$("#alt"), which=t>=FEEL.memory+1&&t<FEEL.choose?2:t>=FEEL.feeling+2.5&&t<FEEL.memory?1:t>=FEEL.body+2.5&&t<FEEL.emotion?0:-1;
   tag.hidden=which<0; tag.classList.remove("panel"); if(which>=0) tag.textContent=L.selves[which];
   let cap="", a=0;
-  [[0.6,3.4],[FEEL.body+0.6,FEEL.emotion-0.4],[FEEL.emotion+0.6,FEEL.feeling-0.4],[FEEL.feeling+0.6,FEEL.memory-0.4],[FEEL.memory+0.6,FEEL.choose-0.4],[FEEL.choose+0.6,FEEL.whole-0.4],[FEEL.whole+0.6,FEEL.end+1]].forEach(([x0,x1],i)=>{ const v=line(t,x0,x1); if(v){cap=L.feel[i];a=v;} });
+  [[0.6,3.4],[FEEL.body+0.6,FEEL.emotion-0.4],[FEEL.emotion+0.6,FEEL.gamut-0.4],[FEEL.gamut+0.4,FEEL.gamut+4.6],[FEEL.gamut+5,FEEL.feeling-0.4],[FEEL.feeling+0.6,FEEL.memory-0.4],[FEEL.memory+0.6,FEEL.choose-0.4],[FEEL.choose+0.6,FEEL.descartes-0.4],[FEEL.descartes+0.4,FEEL.descartes+4.4],[FEEL.descartes+4.8,FEEL.descartes+8.6],[FEEL.descartes+9,FEEL.whole-0.2],[FEEL.whole+0.6,FEEL.end+1]].forEach(([x0,x1],i)=>{ const v=line(t,x0,x1); if(v){cap=L.feel[i];a=v;} });
   overlay(cap,0,0,false,a); $("#hint").hidden=true;
 }
 vp.addEventListener("pointerup",(e)=>{ if(mode==="feel"&&!paused&&tapAt&&Math.hypot(e.clientX-tapAt[0],e.clientY-tapAt[1])<8){ poked=clock; noise(.1,90,5,.5); } });
@@ -1465,7 +1492,7 @@ window.feelTest=(t)=>{ startFeel(); feelT=t; paused=true; renderFeel(); };
 // after the dot: the ring, the passage of hexagrams and the empty room
 function renderDream(d){
   stage(4); const her=dream.update(d,cam,reduced,look);
-  lens(48); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  lens(48+(her.press||0)*9*(1+(her.squeeze||0))); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   fox.visible=ready&&her.visible; useRig(her.clean?"mascot":"flight");
   if(fox.visible){
     const hall=d>=DREAM.hall, turned=span(d,DREAM.butterflies+2,DREAM.butterflies+3.5);
@@ -1479,9 +1506,10 @@ function renderDream(d){
     if(her.flip){ const centre=V(her.x,her.y+0.48,her.z), q=new T.Quaternion().setFromAxisAngle(V(1,0,0),her.flip);
       fox.position.sub(centre).applyQuaternion(q).add(centre); fox.quaternion.premultiply(q); }
     if(d<DREAM.ride) smileMouth(span(d,3,3.8));
+    if(her.squeeze){ const long=1+her.squeeze*0.24; fox.scale.set(1/Math.sqrt(long),long,1/Math.sqrt(long)); fox.position.y-=0.48*(long-1); } // the pressure pulls at her too
     fox.updateMatrixWorld(true); blush(hall?turned*0.6:0); blinkTail(hall?0.5*span(d,DREAM.tails,DREAM.tails+2):0.25,d);
   }
-  r.render(dream.scene,cam);
+  r.render(dream.scene,cam); fox.scale.setScalar(1);
 }
 function leaveLaunch(){ $("#ending").hidden=true; $("main").classList.remove("pilot"); stayReset(); $("#doors").hidden=true; cam.up.set(0,1,0); look.yaw=look.pitch=0; look.zoom=1; look.id=null; $("#autocam").hidden=true; $("#relaunch").hidden=true; ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
 // Her handwriting closes the story, stroke by stroke in the order it was written.
@@ -1634,20 +1662,24 @@ function readScene(t){
 function ascentCabin(u,km){
   stage(3); useRig("flight"); strapIn(); reading.ascent(true); $("#note").hidden=true; fox.visible=ready; fox.scale.setScalar(1);
   const t=u-CABIN, at=(a,b)=>span(u,a,a+0.7)*(1-span(u,b,b+0.7));
-  const wonder=at(CABIN+0.2,CABIN+2.6)+at(22.8,25.6)+at(28,30.6)+at(33,37.4);
-  const lookUp=clamp(wonder), lifting=span(t,7.2,7.8)*(1-span(t,7.9,8.5))+span(t,12.6,13.2)*(1-span(t,13.3,13.9));
-  const hips=seated(t,pi+1.12,{lookUp,lifting,turn:-0.08,mood:{Curious:at(22.8,25.6),Surprised:0.55*at(33,35),Smile:clamp(at(28,30.6)+at(35.2,39.6)),Thoughtful:0.6*(1-lookUp)}});
+  const wonder=at(CABIN+0.2,CABIN+2.6)+at(22.8,25.6)+at(28,30.6);
+  // the aurora: she turns to her left, lights up, and is back in the book before it fades
+  const awe=span(u,34,34.5)*(1-span(u,36.5,37));
+  const lookUp=clamp(wonder+awe), lifting=span(t,7.2,7.8)*(1-span(t,7.9,8.5))+span(t,12.6,13.2)*(1-span(t,13.3,13.9));
+  const hips=seated(t,pi+1.12,{lookUp,lifting,turn:-0.08-0.75*awe,mood:{Curious:at(22.8,25.6),Surprised:0.4*awe*(1-span(u,34.7,35.3)),Smile:clamp(at(28,30.6)+awe),Blink_Both:0.3*span(u,35.1,35.6)*awe,Thoughtful:0.6*(1-lookUp)}});
   const gaze=V(Math.cos(pi+1.12),0,-Math.sin(pi+1.12)); // chin up, eyes on the window
   spin(B.Neck,gaze,0.12*lookUp); spin(B.Head,gaze,0.2*lookUp);
+  spin(B.Neck,V(0,1,0),-0.4*awe); // round to her left as the screen has it, so the smile shows
   const turn=(p)=>Math.min(1,Math.max(0,(p-CABIN)/(ORBIT-CABIN)));
   const sky=reading.sky, s=reduced?0:t;
   sky.alt.value=km; sky.time.value=s; sky.climb.value=s*(1-turn(u))*0.5;
   sky.travel.value=reduced?0:t*0.035+t*t*0.0042; // slow at first, then fast: the climb has turned sideways
   sky.roll.value=0.1*(1-span(u,CABIN,CABIN+14)); // the horizon settles level as the ship pitches over
   const tall=cam.aspect<1, drift=reduced?0:span(u,CABIN,ORBIT);
-  lens(41);
+  smileMouth(awe*span(u,34.5,35)); blush(awe*0.8);
+  const fov=41-(tall?7:14)*awe; lens(fov); // close enough to read her face
   cam.position.set((tall?0.55:1.3)+drift*0.14,tall?1.58:1.45,(4.3)-drift*0.14);
-  turnHead(V(tall?0.68:2.05,tall?1.52:hips.y+0.8,0),41);
+  turnHead(V(tall?0.68-0.4*awe:2.05-1.35*awe,tall?1.52:hips.y+0.8-0.12*awe,0),fov);
   if(!reduced) cam.position.y+=Math.sin(u*31)*0.0022*(1-span(u,CABIN,CABIN+10)); // the engines, still pushing hard
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(reading.scene,cam);
 }
@@ -1676,7 +1708,12 @@ function renderPlay(){
   const paws_=s.hold>s.reach?s.hold:s.reach*(s.trick?0.4:1);
   if(paws_>0.02) for(const [name,side] of [["Left",1],["Right",-1]]){
     const open=0.12+(1-s.hold)*0.05; reach([B[name+"ForeArm"],B[name+"Arm"]],B[name+"Hand"],s.ball.clone().addScaledVector(across,side*open),paws_*0.95); }
-  if(thanks>2.9) reach([B.RightForeArm,B.RightArm],B.RightHand,wp(B.RightArm).add(V(-0.22+Math.sin(t*11)*0.08*move,0.24,0.16)),span(thanks,2.9,3.25)); // and waves
+  if(thanks>2.9){ // and waves: from the bind pose, one bone at a time, so the sleeve never twists on itself
+    const k=span(thanks,2.9,3.25), out=across.clone().negate(), sway=Math.sin(t*11)*0.07*move;
+    for(const name of ["RightArm","RightForeArm","RightHand"]) B[name].quaternion.slerp(rest.get(B[name]),k);
+    fox.updateMatrixWorld(true);
+    const aim=(bone,end,x,y,z)=>reach([bone],end,wp(bone).addScaledVector(out,x).addScaledVector(up,y).addScaledVector(fwd,z),k);
+    aim(B.RightArm,B.RightForeArm,0.3,-0.07,0.14); aim(B.RightForeArm,B.RightHand,0.1+sway,0.27,0.1); }
   const pull=clamp(speed*0.035,0,0.09)*move; fox.scale.set(1-pull*0.5,1+pull,1-pull*0.5); fox.updateMatrixWorld(true);
   smileMouth(smile);
   blush(smile*0.9); blinkTail(0.12+0.4*s.happy,t);
@@ -1965,7 +2002,7 @@ const clips_={};
 function clip(name,gain=1){ const b=clips_[name]; if(!ac||!soundOn||!b) return; const s=ac.createBufferSource(), g=ac.createGain(); s.buffer=b; g.gain.value=gain; s.connect(g).connect(master); s.start(); }
 const events=[];
 // a voice reads the lines of the passage, in English, as they appear
-const NARRATION=[2.5,...[10,19.5,24.5,31,38.5].map((x)=>DREAM.ride+x)];
+const NARRATION=[2.5,...DREAM_LINES.map(([x])=>DREAM.ride+x)];
 const narrating=()=>mode==="cine"&&NARRATION.some((x)=>now-WEND-GATE>x-0.2&&now-WEND-GATE<x+4.6);
 NARRATION.forEach((x,i)=>events.push([WEND+GATE+x+0.15,()=>clip("say"+i,1.25)]));
 events.push([WAKE+0.8,()=>sfx("box")]);
@@ -2028,6 +2065,38 @@ function playScore(){ stopScore(); if(!ac||!score) return; scoreSrc=ac.createBuf
 events.push([SCORE_AT,playScore]); events.sort((a,b)=>a[0]-b[0]);
 window.score=async()=>{const b=await renderScore(), d=b.getChannelData(0); return Array.from({length:15},(_,i)=>{let m=0;for(let j=i*32000;j<(i+1)*32000;j++) m=Math.max(m,Math.abs(d[j]));return +m.toFixed(2);});};
 
+// ---------- three rooms in homage ----------
+const sages=buildSages(T,{card});
+let sageT=0, sageId="jung";
+function startSage(id){ $("main").classList.remove("launch"); leaveLaunch(); look.yaw=look.pitch=0; document.exitPointerLock?.(); mode="sage"; sageId=id; sageT=0; paused=false; keys.clear(); leap=null; auto=false; yay(false); say(); stopScore(); blush(0);
+  $("main").dataset.mode="feel"; $("#nextbtn").hidden=true; $("#count").hidden=true; $("#tries").hidden=true; $("#note").hidden=true; $("#alt").hidden=true; $("#bar").style.width="0"; setPlay("pause"); renderSage(); }
+function sageStep(dt){
+  const before=sageT, {end,marks}=SAGES[sageId]; sageT+=dt;
+  for(const m of marks) if(before<m&&sageT>=m) sfx(m===marks[0]?"hum":"ting");
+  renderSage(); $("#bar").style.width=(100*clamp(sageT/end))+"%";
+  if(sageT>=end) finishRoom(sageId);
+}
+function renderSage(){
+  const {end,marks}=SAGES[sageId], t=Math.min(sageT,end), scene_=sages[sageId];
+  if(inVoid!==sageId){ inVoid=sageId; scene_.scene.add(fox,tailLight,support,...flares); leaf.visible=false; }
+  lens(46); cam.far=150; // Plato's room is far wider than the others
+  const her=scene_.update(t,cam,reduced,look,L.sageWords[sageId]);
+  cam.updateProjectionMatrix(); cam.updateMatrixWorld(); useRig("flight"); fox.visible=ready;
+  if(fox.visible){
+    pose({x:her.x,z:her.z,h:pi-her.turn,time:t,lift:her.y,spread:her.spread,mood:her.mood});
+    if(her.paws>0.01){ const chest=V(her.x,her.y+0.6,her.z+0.24);
+      reach([B.LeftForeArm,B.LeftArm],B.LeftHand,chest.clone().add(V(0.07,0,0)),her.paws);
+      reach([B.RightForeArm,B.RightArm],B.RightHand,chest.clone().add(V(-0.07,0,0)),her.paws); }
+    fox.updateMatrixWorld(true); blinkTail(0.25,t);
+  }
+  r.render(scene_.scene,cam);
+  $("#black").style.opacity=Math.max(1-span(t,0,1.2),span(t,end-0.8,end));
+  let cap="", a=0;
+  marks.forEach((x0,i)=>{ const v=line(t,x0,(marks[i+1]??end)-0.4); if(v){cap=L.sage[sageId][i];a=v;} });
+  overlay(cap,0,0,false,a); $("#hint").hidden=true;
+}
+window.sageTest=(id,t)=>{ startSage(id); sageT=t; paused=true; renderSage(); };
+
 // ---------- the soundtrack ----------
 let music=null;
 const cueAt=(piece,more)=>({piece,...more});
@@ -2038,6 +2107,7 @@ function cueFor(){
   if(mode==="tess") return cueAt("prelude",{shift:-5,volume:0.8});
   if(mode==="ending") return cueAt("gymnopedie",{volume:0.8});
   if(mode==="feel"||mode==="feelEnd") return cueAt("clair",{volume:0.75});
+  if(mode==="sage") return sageId==="plato"?cueAt("prelude",{shift:-5,volume:0.9}):cueAt(sageId==="jung"?"gymnopedie":"arabesque",{shift:-3,volume:0.7});
   if(mode==="film"||mode==="filmEnd") return cueAt(P.t<FILM.read?"clair":"arabesque");
   if(mode==="hop"||mode==="wait"||mode==="board") return cueAt("gymnopedie",{shift:-3,volume:0.8});
   if(mode!=="cine"&&mode!=="end") return null;
@@ -2069,6 +2139,7 @@ function advance(dt){
   if(mode==="film"){ filmStep(dt); return; }
   if(mode==="tess"){ tessStep(dt); return; }
   if(mode==="feel"){ feelStep(dt); return; }
+  if(mode==="sage"){ sageStep(dt); return; }
   if(mode==="cabin"){ if(cabinStep(dt)) renderCabin(); return; }
   if(mode==="explore"){ walkStep(dt); if(mode==="explore") renderExplore(); return; }
   if(stay.play>=0){ const s=play.state; stay.play+=dt; if((s.t>=PLAY&&s.idle>=5)||s.t>=75) play.thank(); play.step(dt); playSounds(); if(s.done) onward(); else renderCine(Math.min(now,CINE)); return; }
@@ -2153,7 +2224,7 @@ const flying=()=>$("main").classList.contains("launch");
 // inside the ship a mouse only has to move; elsewhere, and on touch, it is a drag
 const turnView=(dx,dy)=>{ swing(dx,dy); if(paused||mode==="filmEnd"||mode==="end") draw(); };
 const playing_=()=>stay.play>=0||(mode==="film"&&P.t>=FILM.read);
-const viewable=()=>!playing_()&&(flying()||aboardShip()||fainted())||(mode==="tess"&&tessIn<0)||mode==="feel"||mode==="feelEnd";
+const viewable=()=>!playing_()&&(flying()||aboardShip()||fainted())||(mode==="tess"&&tessIn<0)||mode==="feel"||mode==="feelEnd"||mode==="sage";
 vp.addEventListener("pointerdown",(e)=>{ if(viewable()&&e.target.tagName!=="BUTTON"){ look.id=e.pointerId; look.x=e.clientX; look.y=e.clientY; try{ vp.setPointerCapture(e.pointerId); }catch{} } });
 vp.addEventListener("pointermove",(e)=>{ if(!viewable()) return; if(document.pointerLockElement===vp) turnView(e.movementX,e.movementY); else if(look.id===e.pointerId){ turnView(e.clientX-look.x,e.clientY-look.y); look.x=e.clientX; look.y=e.clientY; } else if(e.pointerType==="mouse"&&!e.buttons&&e.target.tagName!=="BUTTON"&&aboardShip()) turnView(clamp(e.movementX,-40,40),clamp(e.movementY,-40,40)); });
 for(const n of ["pointerup","pointercancel"]) vp.addEventListener(n,(e)=>{ if(look.id===e.pointerId) look.id=null; });
@@ -2198,7 +2269,7 @@ window.hop=(o)=>{startHop(); if(o) Object.assign(P,o); if(o&&o.at!==undefined){c
 window.cabinTest=(o)=>{enterCabin(); if(o) Object.assign(P,o); if(o&&o.suited){suited=true; suitT=o.suitT??9; P.face=P.h+pi+(o.turn||0); caught=!!o.caught;} if(o&&o.hold) paused=true; draw();};
 window.playTest=(t,thanksAt,live)=>{startLaunch(); now=WEND+PLAY_AT; while(fired<events.length&&events[fired][0]<=now) fired++; play.seek(t,thanksAt); stay.play=t; paused=!live; draw();};
 window.orbitTest=(u)=>{window.launchSeek(u); stay.inside=true; draw();};
-window.launchSeek=(u)=>{startLaunch(); now=WEND+u; while(fired<events.length&&events[fired][0]<=now) fired++; draw();};
+window.launchSeek=(u,hold)=>{startLaunch(); now=WEND+u; while(fired<events.length&&events[fired][0]<=now) fired++; if(hold) paused=true; draw();};
 window.state=()=>({h:+P.h.toFixed(2),pitch:+P.pitch.toFixed(2),waveT:+waveT.toFixed(2),cool:+cool.toFixed(1),mode,x:+P.x.toFixed(2),z:+P.z.toFixed(2),y:+P.y.toFixed(2),now:+now.toFixed(1),lang,ready,suited,at:P.at,face:+(P.face||0).toFixed(2)});
 // the launch is composed for 16:9: landscape screens get side bars, portrait screens stay full
 function fit(){ const m=$("main"), side=m.classList.contains("launch")?Math.max(0,Math.floor((m.clientWidth-vp.clientHeight*16/9)/2)):0;

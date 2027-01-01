@@ -4,13 +4,14 @@
 // butterflies (who is dreaming whom?) and a fish learns to be sky. The images are
 // borrowed from Daoist reading and Chinese myth; every one of them is drawn here.
 import {buildRide, RIDE} from './ride.mjs';
+import {buildTao} from './tao.mjs';
 
 const TAU = Math.PI * 2;
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const span = (t, a, b) => { const k = clamp((t - a) / (b - a)); return k * k * (3 - 2 * k); };
 
 // seconds after the road ends and the gate opens
-const AT = {tunnel: 5, signs: 9, hall: 18, tails: 23, butterflies: 30, fish: 35.5, turn: 42, end: 46};
+const AT = {tunnel: 5, signs: 9, hall: 18, tails: 27, butterflies: 36, fish: 44, turn: 52.5, end: 57};
 // the same moments counted from the Pale Blue Dot, where the road begins
 export const DREAM = {ride: RIDE, ...Object.fromEntries(Object.entries(AT).map(([k, v]) => [k, v + RIDE]))};
 
@@ -58,10 +59,13 @@ export function buildDream(T, {card}) {
   lensRing.material.map = card(256, 256, (c) => { const g = c.createRadialGradient(128, 128, 0, 128, 128, 128);
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(0.58, 'rgba(255,255,255,.55)'); g.addColorStop(0.72, 'rgba(255,255,255,.08)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); });
   // inside: the walls of the throat, streaked starlight and nothing written yet
-  const throatMaterial = new T.ShaderMaterial({side: T.BackSide, transparent: true, depthWrite: false, uniforms: {sky: {value: skyMap}, time: {value: 0}, fade: {value: 1}}, vertexShader: vertex,
+  const throatMaterial = new T.ShaderMaterial({side: T.BackSide, transparent: true, depthWrite: false, uniforms: {sky: {value: skyMap}, time: {value: 0}, fade: {value: 1}, press: {value: 0}},
+    // the throat itself gives way: it swells, pinches and twists as it is crossed
+    vertexShader: 'uniform float time; uniform float press; varying vec2 u; void main(){ u=uv; vec3 q=position; float w=uv.y*22.-time*7.; q.xz*=1.+press*(.2*sin(w)+.11*sin(w*2.3+uv.x*12.566)); float t=press*sin(uv.y*9.-time*2.)*.9; q.xz=mat2(cos(t),-sin(t),sin(t),cos(t))*q.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.); }',
     fragmentShader: `uniform sampler2D sky; uniform float time; uniform float fade; varying vec2 u;
       void main(){ float deep=u.y; vec2 q=vec2(u.x*2.+deep*.55+time*.05, deep*.7-time*.42);
         vec3 col=texture2D(sky,q).rgb*.9+texture2D(sky,vec2(u.x*5.-deep,deep*.18-time*.19)).rgb*.55;
+        col+=vec3(.35,.55,.9)*pow(.5+.5*sin(u.x*440.+sin(u.x*180.)*3.),22.)*pow(.5+.5*sin(deep*30.-time*14.+u.x*90.),3.)*.9;
         float rib=pow(.5+.5*sin(deep*46.-time*9.+sin(u.x*12.566)*2.),14.);
         col+=vec3(.42,.36,.26)*rib*.28;
         col+=vec3(.78,.74,.66)*smoothstep(.74,1.,deep);
@@ -202,6 +206,8 @@ export function buildDream(T, {card}) {
   const head = outline([[0, 1.7], [0.42, 1.15, 0.16, 0.45], [-0.16, 0.45], [-0.42, 1.15, 0, 1.7]], 0x171a2c); bird.add(head);
   const sun = halo(0x8b93a8, 6, bird); sun.position.set(0, 0.4, -0.3);
 
+  const tao = buildTao(T, {card, halo, flat}); hall.add(tao.group);
+
   const fade = (object, a) => object.traverse((o) => { if (o.material) { o.userData.full ??= o.material.opacity; o.material.opacity = o.userData.full * a; } });
 
   const road = buildRide(T, {halo}); scene.add(road.group);
@@ -226,14 +232,18 @@ export function buildDream(T, {card}) {
 
     if (inTunnel) { throatMaterial.uniforms.time.value = d * (reduced ? 0.2 : 1); throatMaterial.uniforms.fade.value = 1 - 0.55 * span(d, AT.signs, AT.signs + 3); }
 
+    let press = 0;
     if (inTunnel) {
       const s = d - AT.tunnel, travel = (s * 4.2 + s * s * 0.55) * (reduced ? 0.25 : 1), length = LOOP * SPACING;
       const bend = (z) => [Math.sin(z * 0.11 + s * 0.9) * -z * 0.05 * still, 1.2 + Math.cos(z * 0.08 + s * 0.6) * -z * 0.035 * still];
       const appear = span(d, AT.signs, AT.signs + 2.5);
       figureMaterials.forEach((m) => { m.opacity = appear; });
+      press = reduced ? 0 : span(s, 0.4, 2) * (1 - span(d, AT.hall - 2.5, AT.hall - 0.3)) * (0.7 + 0.3 * Math.sin(s * 2.6));
+      throatMaterial.uniforms.press.value = press;
       coils.forEach((coil, i) => {
         const z = 5 - ((((i * SPACING - travel) % length) + length) % length), [x, y] = bend(z);
         coil.position.set(x, y, z); coil.rotation.z = i * 0.31 + s * (i % 2 ? 0.45 : -0.3) * still;
+        const squash = press * 0.26 * Math.sin(s * 3.1 + i * 1.3); coil.scale.set(1 + squash, 1 - squash, 1);
       });
       shards.forEach((m) => {
         const u = m.userData, z = 5 - ((((u.z - travel * 1.25) % length) + length) % length), [x, y] = bend(z), a = u.a + s * 0.35 * still;
@@ -243,6 +253,7 @@ export function buildDream(T, {card}) {
 
     let turn = 0;
     if (inHall) {
+      tao.update(d - AT.hall, still, {tails: AT.tails - AT.hall, end: AT.end - AT.hall});
       floor.rotation.z = d * 0.09 * still;
       // the floor turns to still water so the fish can be seen under it
       floor.material.opacity = 1 - 0.5 * span(d, AT.fish - 0.8, AT.fish + 0.4) * (1 - span(d, AT.fish + 3.5, AT.fish + 5));
@@ -292,7 +303,7 @@ export function buildDream(T, {card}) {
     if (inTunnel) {
       const s = d - AT.tunnel, come = span(s, 0, 2.2);
       her.z = -3 + come * 4.6; her.y = 0.62 + Math.sin(s * 1.9) * 0.14 * still; her.x = Math.sin(s * 1.1) * 0.45 * still;
-      her.roll = (s * 0.5 + span(s, 7.5, 11) * TAU) * still; her.spread = 0.55;
+      her.roll = (s * 0.5 + span(s, 7.5, 11) * TAU) * still; her.spread = 0.55; her.press = press; her.squeeze = press * Math.sin(s * 3.1);
     } else if (inHall) { her.sit = sit; her.y = 0.3 + span(d, AT.hall, AT.hall + 3) * 0.16 + Math.sin(d * 1.1) * 0.035 * still; }
 
     // the camera: close in the passage, then stepping back as the room grows

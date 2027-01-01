@@ -1,6 +1,6 @@
 // The climb after liftoff: the layers of the atmosphere, a slow orbit, then the dark
 // departure with a distant sun and only the ship's own lights.
-export const FLY = 13, CABIN = 19, ORBIT = 41, LEAVE = 55, SATURN_AT = 66, DOT = 83, GATE = 91, WRITE = 150, DONE = 160;
+export const FLY = 13, CABIN = 19, ORBIT = 41, LEAVE = 55, SATURN_AT = 66, DOT = 83, GATE = 91, WRITE = 161, DONE = 171;
 
 // Angle of the nose away from straight up: a gravity turn, ending in horizontal flight.
 export function pitchAt(u) {
