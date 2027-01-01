@@ -1,4 +1,6 @@
-# Sophia: The Waiting Room
+# Sophia ✦ Somnium
+
+A narrative game in the browser. The title borrows from Kepler's *Somnium*, an early story of a dreamed voyage to the Moon.
 
 An interactive, surreal short story in Three.js. Sophia waits for her number, the room folds into paper, and she wakes among origami blocks that lead to the Eclipse Runner.
 
