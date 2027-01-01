@@ -522,12 +522,13 @@ memories.splice(1,0,(c,w,h,u)=>{c.strokeStyle="#cfe3e0";c.lineWidth=u*.008;for(l
 memories.splice(4,0,(c,w,h,u)=>{c.fillStyle="#7c9295";c.fillRect(w/2-u*.22,h/2-u*.34,u*.44,u*.68);c.fillStyle="#e8f2ee";c.beginPath();c.arc(w/2,h/2-u*.14,u*.085,0,7);c.fill();c.fillStyle="#1c2b33";c.beginPath();c.arc(w/2,h/2-u*.11,u*.038,0,7);c.fill();c.fillRect(w/2+u*.11,h/2+u*.04,u*.06,u*.025);});
 const MEM_START=11.3, MEM_STEP=0.4, MEM_LEN=0.3;
 function drawMemory(t){
-  const w=mem.width=vp.clientWidth, h=mem.height=vp.clientHeight, u=Math.min(w,h);
+  const w=vp.clientWidth, h=vp.clientHeight, u=Math.min(w,h);
+  if(mem.width!==w||mem.height!==h){ mem.width=w; mem.height=h; } else mc.clearRect(0,0,w,h);
   const i=Math.floor((t-MEM_START)/MEM_STEP), local=t-MEM_START-i*MEM_STEP;
   if(i<0||i>=memories.length||local>MEM_LEN) return;
-  mc.globalAlpha=Math.sin(pi*local/MEM_LEN)*(reduced?0.6:0.92);
+  mc.save(); mc.globalAlpha=Math.sin(pi*local/MEM_LEN)*(reduced?0.6:0.92);
   mc.fillStyle="#101d2c";mc.fillRect(0,0,w,h);mc.textAlign="center";mc.textBaseline="middle";
-  memories[i](mc,w,h,u);mc.globalAlpha=1;
+  mc.beginPath(); memories[i](mc,w,h,u);mc.restore();
 }
 
 // paper dissolve: snapshot of the room cut into triangles that crease, crumple and fly
@@ -1393,7 +1394,8 @@ function renderTess(){
   r.render(tess.scene,cam);
   // each name sits under its door, or waits at the edge of the screen pointing to it
   const open=tessT>=TESS.choose&&tessIn<0&&mode==="tess"; doorBox.hidden=!open;
-  if(open){ const c=r.domElement, v=V(), taken=[], bottomPad=72;
+  $("main").classList.toggle("pilot",open);
+  if(open){ const c=r.domElement, v=V(), taken=[], bottomPad=72, pad=$("#pad"), padRight=pad.offsetWidth?pad.offsetLeft+pad.offsetWidth+6:0;
     tess.doors.forEach((d,i)=>{ const b=doorButtons[i], id=ROOMS[i], isOpen=opens(i); b.hidden=!d.group.visible; if(b.hidden) return;
       if(isOpen) b.removeAttribute("aria-disabled"); else b.setAttribute("aria-disabled","true");
       v.set(0,-0.78,0); d.group.localToWorld(v); const behind=v.clone().applyMatrix4(cam.matrixWorldInverse).z>0; v.project(cam);
@@ -1401,11 +1403,12 @@ function renderTess(){
       if(behind){ x=c.clientWidth-x; y=c.clientHeight-bottomPad; }
       const label=(isOpen?"":"🔒 ")+L.rooms[i]+(endings.has(id)?" · "+LETTERS[id]+" ✓":""); if(b.textContent!==label) b.textContent=label;
       const half=b.offsetWidth/2+6, cx=clamp(x,half,Math.max(half,c.clientWidth-half)), off=behind||x!==cx||y<56||y>c.clientHeight-bottomPad;
-      let cy=clamp(y,56,Math.max(56,c.clientHeight-bottomPad));
-      for(const [px,py,pw] of taken) if(Math.abs(cy-py)<42&&Math.abs(cx-px)<pw+half) cy=py+44>c.clientHeight-bottomPad?Math.max(56,py-44):py+44;
+      const floor=padRight&&c.offsetLeft+cx-half<padRight?pad.offsetTop-c.offsetTop-44:c.clientHeight-bottomPad;
+      let cy=clamp(y,56,Math.max(56,floor));
+      const free=(at)=>at>=56&&at<=floor&&!taken.some(([px,py,pw])=>Math.abs(at-py)<40&&Math.abs(cx-px)<pw+half-6);
+      for(let k=0;k<12&&!free(cy);k++){ const at=cy+(k%2?-1:1)*44*((k>>1)+1); if(free(at)){ cy=at; break; } }
       taken.push([cx,cy,half]);
       b.classList.toggle("far",off); b.style.left=(c.offsetLeft+cx)+"px"; b.style.top=(c.offsetTop+cy)+"px"; }); }
-  $("main").classList.toggle("pilot",open);
   $("#black").style.opacity=Math.max(1-span(tessT,0,0.6),tessIn<0||ROOMS[tessDoor]==="last"?0:span(tessT-tessIn,TESS.fly-0.7,TESS.fly));
   let cap="", a=0;
   for(const [x0,x1,key_] of [[0.8,TESS.dive,0],[TESS.dive+0.6,TESS.choose+2.6,1]]){ const v=line(tessT,x0,x1); if(v){cap=L.tess[key_];a=v;} }
@@ -2090,7 +2093,7 @@ $("#play").onclick=()=>{ audio();
   if(mode==="feelEnd") startFeel(); else if(mode==="title"||mode==="end"||mode==="filmEnd") reset(); else togglePause(); };
 $("#go").onclick=()=>{ auto=true; leg=0; leap=null; if(mode==="explore") route=plan(); paused=false; ac&&ac.resume(); setPlay("pause"); };
 $("#view").onclick=()=>{ if(mode==="hop"){ P.first=!P.first; $("#view").textContent=P.first?L.third:L.first; return; } P.third=!P.third; $("#view").textContent=P.third?L.first:L.third; };
-$("#sound").onclick=()=>{soundOn=!soundOn; if(master) master.gain.value=soundOn?1:0;$("#sound").textContent=soundOn?L.soundOn:L.soundOff;};
+$("#sound").onclick=()=>{soundOn=!soundOn; if(master) master.gain.value=soundOn?1:0;$("#sound").textContent=soundOn?L.soundOn:L.soundOff; $("#sound").toggleAttribute("data-off",!soundOn);};
 function applyLang(){ L=TEXT[lang]; document.documentElement.lang=lang==="pt"?"pt-BR":lang; $("#lang").textContent=L.flag; $("#lang").setAttribute("aria-label",lang==="pt"?"Idioma: PT":lang==="it"?"Lingua: IT":"Language: EN"); setPlay(playKey); $("#go").textContent=L.go; $("#films").textContent=L.films; $("#autocam").textContent=L.autocam; $("#relaunch").textContent=L.relaunch; $("#view").textContent=mode==="hop"?(P.first?L.third:L.first):(P.third?L.first:L.third); $("#sound").textContent=soundOn?L.soundOn:L.soundOff; $("#hint").textContent=mode==="hop"?L.hopHint:mode==="tess"?($("main").classList.contains("touch")||matchMedia("(pointer:coarse)").matches?L.roomsTouch:L.roomsHint):mode==="cabin"?L.hopHint.split(" · ").slice(0,2).join(" · "):L.hint; $("#touchhint").textContent=L.touch; $("#nextbtn").textContent=L.next+" ▶"; if(!$("#tries").hidden) $("#tries").textContent=L.tries+": "+falls; }
 $("#lang").onclick=()=>{ const all=Object.keys(TEXT); lang=all[(all.indexOf(lang)+1)%all.length]; try{localStorage.setItem("sophia-lang",lang);}catch{} applyLang(); if(ready) draw(); };
 $("#films").onclick=()=>{ if(!ready) return; audio(); paused=false; startTess(); };
