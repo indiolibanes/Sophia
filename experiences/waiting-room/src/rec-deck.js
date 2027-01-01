@@ -19,10 +19,19 @@ export function buildRecDeck(T, {solid, flat, card, porthole}) {
   shell.position.y = 2.2;
   group.add(shell);
   const tones = [0x59657e, 0x647089, 0x505c75];
-  for (let col = 0; col < 36; col++) for (let row = 0; row < 7; row++) {
-    const panel = box(0.56, 0.54, 0.07, tones[(col * 2 + row) % 3]);
-    onWall(col / 36 * PI * 2, 0.34 + row * 0.59, 0.02).add(panel);
+  const panels = new T.InstancedMesh(new T.BoxGeometry(0.56, 0.54, 0.07), solid(0xffffff), 36 * 7);
+  const dummy = new T.Object3D(), tint = new T.Color();
+  for (let col = 0, i = 0; col < 36; col++) for (let row = 0; row < 7; row++, i++) {
+    const a = col / 36 * PI * 2;
+    dummy.position.set(Math.sin(a) * (R - 0.02), 0.34 + row * 0.59, Math.cos(a) * (R - 0.02));
+    dummy.rotation.set(0, a + PI, 0);
+    dummy.updateMatrix();
+    panels.setMatrixAt(i, dummy.matrix);
+    panels.setColorAt(i, tint.setHex(tones[(col * 2 + row) % 3]));
   }
+  panels.instanceMatrix.needsUpdate = true;
+  if (panels.instanceColor) panels.instanceColor.needsUpdate = true;
+  group.add(panels);
   // two rings of light, low and high, show how far the deck goes
   for (const [y, color] of [[0.035, 0x6f7fb0], [3.35, 0xffd9a0]]) {
     const ring = new T.Mesh(new T.TorusGeometry(R - 0.1, 0.022, 6, 96), flat(color));
