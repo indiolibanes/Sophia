@@ -3,12 +3,16 @@
 // useful because it is empty. There her tail becomes nine, a paper bird turns into
 // butterflies (who is dreaming whom?) and a fish learns to be sky. The images are
 // borrowed from Daoist reading and Chinese myth; every one of them is drawn here.
+import {buildRide, RIDE} from './ride.mjs';
+
 const TAU = Math.PI * 2;
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const span = (t, a, b) => { const k = clamp((t - a) / (b - a)); return k * k * (3 - 2 * k); };
 
-// seconds from the moment the dot opens
-export const DREAM = {tunnel: 5, signs: 9, hall: 18, tails: 23, butterflies: 30, fish: 35.5, turn: 42, end: 46};
+// seconds after the road ends and the gate opens
+const AT = {tunnel: 5, signs: 9, hall: 18, tails: 23, butterflies: 30, fish: 35.5, turn: 42, end: 46};
+// the same moments counted from the Pale Blue Dot, where the road begins
+export const DREAM = {ride: RIDE, ...Object.fromEntries(Object.entries(AT).map(([k, v]) => [k, v + RIDE]))};
 
 export function buildDream(T, {card}) {
   const scene = new T.Scene(); scene.background = new T.Color(0x010102); scene.fog = new T.FogExp2(0x010102, 0.052);
@@ -200,27 +204,32 @@ export function buildDream(T, {card}) {
 
   const fade = (object, a) => object.traverse((o) => { if (o.material) { o.userData.full ??= o.material.opacity; o.material.opacity = o.userData.full * a; } });
 
+  const road = buildRide(T, {halo}); scene.add(road.group);
+
   // Where she is, and how the camera sees it, at d seconds into the passage.
-  function update(d, camera, reduced, look) {
-    const still = reduced ? 0 : 1, inGate = d < DREAM.tunnel + 0.3, inTunnel = d >= DREAM.tunnel - 0.2 && d < DREAM.hall, inHall = d >= DREAM.hall;
-    gate.visible = inGate; tunnel.visible = d >= DREAM.signs && d < DREAM.hall; throat.visible = inTunnel; hall.visible = inHall;
+  function update(since, camera, reduced, look) {
+    const onRoad = since < RIDE, d = since - RIDE;
+    road.group.visible = onRoad; hemi.intensity = onRoad ? 2.6 : 1; key.intensity = onRoad ? 1.8 : 1;
+    if (onRoad) { gate.visible = tunnel.visible = throat.visible = hall.visible = false; return road.update(since, camera, reduced, look); }
+    const still = reduced ? 0 : 1, inGate = d < AT.tunnel + 0.3, inTunnel = d >= AT.tunnel - 0.2 && d < AT.hall, inHall = d >= AT.hall;
+    gate.visible = inGate; tunnel.visible = d >= AT.signs && d < AT.hall; throat.visible = inTunnel; hall.visible = inHall;
     scene.fog.density = inHall ? 0.045 : 0.062;
 
     if (inGate) { // the sphere swells out of the dot and takes the whole view
-      const born = span(d, 0.3, 2.4), near = span(d, 2.2, DREAM.tunnel);
+      const born = span(d, 0.3, 2.4), near = span(d, 2.2, AT.tunnel);
       hole.scale.setScalar(0.01 + born * 0.75 + near * near * 3.9);
       hole.visible = born > 0;
-      lensRing.scale.setScalar(hole.scale.x * 3.5); lensRing.material.opacity = born * (1 - span(d, DREAM.tunnel - 0.9, DREAM.tunnel));
+      lensRing.scale.setScalar(hole.scale.x * 3.5); lensRing.material.opacity = born * (1 - span(d, AT.tunnel - 0.9, AT.tunnel));
       hole.material.uniforms.time.value = d * still;
       core.scale.setScalar(0.08 + span(d, 0, 0.8) * 0.5); core.material.opacity = 1 - span(d, 0.5, 1.4);
     }
 
-    if (inTunnel) { throatMaterial.uniforms.time.value = d * (reduced ? 0.2 : 1); throatMaterial.uniforms.fade.value = 1 - 0.55 * span(d, DREAM.signs, DREAM.signs + 3); }
+    if (inTunnel) { throatMaterial.uniforms.time.value = d * (reduced ? 0.2 : 1); throatMaterial.uniforms.fade.value = 1 - 0.55 * span(d, AT.signs, AT.signs + 3); }
 
     if (inTunnel) {
-      const s = d - DREAM.tunnel, travel = (s * 4.2 + s * s * 0.55) * (reduced ? 0.25 : 1), length = LOOP * SPACING;
+      const s = d - AT.tunnel, travel = (s * 4.2 + s * s * 0.55) * (reduced ? 0.25 : 1), length = LOOP * SPACING;
       const bend = (z) => [Math.sin(z * 0.11 + s * 0.9) * -z * 0.05 * still, 1.2 + Math.cos(z * 0.08 + s * 0.6) * -z * 0.035 * still];
-      const appear = span(d, DREAM.signs, DREAM.signs + 2.5);
+      const appear = span(d, AT.signs, AT.signs + 2.5);
       figureMaterials.forEach((m) => { m.opacity = appear; });
       coils.forEach((coil, i) => {
         const z = 5 - ((((i * SPACING - travel) % length) + length) % length), [x, y] = bend(z);
@@ -236,64 +245,64 @@ export function buildDream(T, {card}) {
     if (inHall) {
       floor.rotation.z = d * 0.09 * still;
       // the floor turns to still water so the fish can be seen under it
-      floor.material.opacity = 1 - 0.5 * span(d, DREAM.fish - 0.8, DREAM.fish + 0.4) * (1 - span(d, DREAM.fish + 3.5, DREAM.fish + 5));
-      ripples.forEach((m, i) => { const k = ((d * 0.22 + i / 4) % 1); m.scale.setScalar(0.3 + k * 5); m.material.opacity = 0.55 * (1 - k) * span(d, DREAM.hall + 1, DREAM.hall + 3); });
-      trigrams.forEach((m, i) => { m.material.opacity = 0.8 * span(d, DREAM.hall + 0.8 + i * 0.3, DREAM.hall + 1.8 + i * 0.3); });
+      floor.material.opacity = 1 - 0.5 * span(d, AT.fish - 0.8, AT.fish + 0.4) * (1 - span(d, AT.fish + 3.5, AT.fish + 5));
+      ripples.forEach((m, i) => { const k = ((d * 0.22 + i / 4) % 1); m.scale.setScalar(0.3 + k * 5); m.material.opacity = 0.55 * (1 - k) * span(d, AT.hall + 1, AT.hall + 3); });
+      trigrams.forEach((m, i) => { m.material.opacity = 0.8 * span(d, AT.hall + 0.8 + i * 0.3, AT.hall + 1.8 + i * 0.3); });
       lanterns.forEach((g, i) => {
-        const u = g.userData, rise = span(d, DREAM.hall + i * 0.18, DREAM.hall + 3 + i * 0.18);
+        const u = g.userData, rise = span(d, AT.hall + i * 0.18, AT.hall + 3 + i * 0.18);
         g.position.set(u.x + Math.sin(d * 0.4 + u.p) * 0.12 * still, u.y - (1 - rise) * 3 + Math.sin(d * 0.8 + u.p) * 0.1 * still, u.z);
       });
-      const drawn = span(d, DREAM.hall + 2, DREAM.hall + 5);
+      const drawn = span(d, AT.hall + 2, AT.hall + 5);
       enso.geometry.setDrawRange(0, Math.floor(drawn * 160) * 6);
       tails.forEach((t) => {
-        const grown = span(d, DREAM.tails + t.order * 0.55, DREAM.tails + 1.3 + t.order * 0.55);
+        const grown = span(d, AT.tails + t.order * 0.55, AT.tails + 1.3 + t.order * 0.55);
         t.pivot.visible = grown > 0.001;
         t.geometry.setDrawRange(0, Math.floor(grown * SEG) * SIDES * 6);
         t.pivot.rotation.z = Math.sin(d * 1.3 + t.order) * 0.055 * still;
         t.tip.material.opacity = span(grown, 0.9, 1) * (0.6 + 0.4 * Math.sin(d * 3 + t.order * 1.7) * still);
       });
       butterflies.forEach((g, i) => {
-        const u = g.userData, k = span(d, DREAM.butterflies + (i ? u.lag : 0), DREAM.butterflies + (i ? u.lag : 0) + 2.2);
+        const u = g.userData, k = span(d, AT.butterflies + (i ? u.lag : 0), AT.butterflies + (i ? u.lag : 0) + 2.2);
         g.visible = k > 0;
         const a = u.a + d * (0.28 + (i % 5) * 0.05) * (i % 2 ? 1 : -1) * still, flap = Math.sin(d * (i ? 9 : 3.2) + u.p) * 0.9 * still + 0.35;
         u.left.rotation.y = flap; u.right.rotation.y = -flap;
         if (i) g.position.set(Math.cos(a) * u.r * k, 0.95 + (u.y - 0.7) * k + Math.sin(d * 1.7 + u.p) * 0.12, Math.sin(a) * u.r * k * 0.6);
         else { // the one that looks back at her
-          const near = span(d, DREAM.butterflies + 2, DREAM.butterflies + 4.5), gone = span(d, DREAM.fish + 0.5, DREAM.fish + 2);
+          const near = span(d, AT.butterflies + 2, AT.butterflies + 4.5), gone = span(d, AT.fish + 0.5, AT.fish + 2);
           g.position.set(1.35 - near * 0.55 + gone * 2.4, 2.25 - near * 0.45 + gone * 2 + Math.sin(d * 1.6) * 0.08, 0.3);
         }
         g.scale.setScalar(u.size * k); g.rotation.x = -0.35;
       });
-      const swim = span(d, DREAM.fish, DREAM.fish + 3.4), leap = span(d, DREAM.fish + 2.7, DREAM.fish + 5);
+      const swim = span(d, AT.fish, AT.fish + 3.4), leap = span(d, AT.fish + 2.7, AT.fish + 5);
       fish.visible = swim > 0 && leap < 1;
       fish.position.set(-6 + swim * 8 - leap * 2, -0.35 + leap * 2.2, -1.2 - leap * 4.8);
       fish.rotation.set(-Math.PI / 2 * (1 - leap), 0, Math.sin(d * 4) * 0.07 * still + leap * 0.9);
-      fade(fish, span(d, DREAM.fish, DREAM.fish + 0.8) * (1 - leap));
+      fade(fish, span(d, AT.fish, AT.fish + 0.8) * (1 - leap));
       bird.visible = leap > 0;
-      bird.position.set(0, -0.4 + span(d, DREAM.fish + 2.7, DREAM.fish + 6.5) * 3.7, -6.2);
-      bird.scale.setScalar(0.25 + span(d, DREAM.fish + 2.7, DREAM.fish + 6.2) * 0.75);
+      bird.position.set(0, -0.4 + span(d, AT.fish + 2.7, AT.fish + 6.5) * 3.7, -6.2);
+      bird.scale.setScalar(0.25 + span(d, AT.fish + 2.7, AT.fish + 6.2) * 0.75);
       wings.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (0.12 + Math.sin(d * 2.1) * 0.3 * still); });
       fade(bird, leap);
-      turn = span(d, DREAM.turn, DREAM.turn + 3.2);
+      turn = span(d, AT.turn, AT.turn + 3.2);
     }
 
     // she floats at the centre of it all
-    const sit = span(d, DREAM.hall + 0.6, DREAM.hall + 2.4);
-    const her = {visible: d >= DREAM.tunnel + 0.4, x: 0, z: 0, y: 0.35, roll: 0, sit: 0, spread: 0, clean: inHall};
+    const sit = span(d, AT.hall + 0.6, AT.hall + 2.4);
+    const her = {visible: d >= AT.tunnel + 0.4, x: 0, z: 0, y: 0.35, roll: 0, sit: 0, spread: 0, clean: inHall};
     if (inTunnel) {
-      const s = d - DREAM.tunnel, come = span(s, 0, 2.2);
+      const s = d - AT.tunnel, come = span(s, 0, 2.2);
       her.z = -3 + come * 4.6; her.y = 0.62 + Math.sin(s * 1.9) * 0.14 * still; her.x = Math.sin(s * 1.1) * 0.45 * still;
       her.roll = (s * 0.5 + span(s, 7.5, 11) * TAU) * still; her.spread = 0.55;
-    } else if (inHall) { her.sit = sit; her.y = 0.3 + span(d, DREAM.hall, DREAM.hall + 3) * 0.16 + Math.sin(d * 1.1) * 0.035 * still; }
+    } else if (inHall) { her.sit = sit; her.y = 0.3 + span(d, AT.hall, AT.hall + 3) * 0.16 + Math.sin(d * 1.1) * 0.035 * still; }
 
     // the camera: close in the passage, then stepping back as the room grows
     const wide = Math.max(1, Math.min(1.3, 0.85 / camera.aspect));
     let distance = 4.6, height = 1.35, aim = 1.12;
     if (inHall) {
-      const settle = span(d, DREAM.hall, DREAM.hall + 4), open = span(d, DREAM.tails - 0.5, DREAM.tails + 4), sky = span(d, DREAM.fish + 2.4, DREAM.fish + 5);
+      const settle = span(d, AT.hall, AT.hall + 4), open = span(d, AT.tails - 0.5, AT.tails + 4), sky = span(d, AT.fish + 2.4, AT.fish + 5);
       distance = 6.4 - settle * 2.6 + open * 0.9 + sky * 2.2;
-      height = 2.6 - settle * 1.35 + span(d, DREAM.fish, DREAM.fish + 1) * (1 - sky) * 1.3 - sky * 0.55;
-      aim = 0.95 + open * 0.15 - span(d, DREAM.fish, DREAM.fish + 1) * (1 - sky) * 0.5 + sky * 0.75;
+      height = 2.6 - settle * 1.35 + span(d, AT.fish, AT.fish + 1) * (1 - sky) * 1.3 - sky * 0.55;
+      aim = 0.95 + open * 0.15 - span(d, AT.fish, AT.fish + 1) * (1 - sky) * 0.5 + sky * 0.75;
     }
     const yaw = look.yaw, pitch = look.pitch * 0.8, away = distance * (inHall ? wide : 1);
     camera.up.set(Math.sin(turn * Math.PI), Math.cos(turn * Math.PI), 0);

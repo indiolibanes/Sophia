@@ -120,9 +120,9 @@ export function buildShipInterior(T, {solid, flat, card}) {
   });
   for (const x of [1.35, 2.05, 2.75]) add(new T.Mesh(new T.PlaneGeometry(0.6, 0.38), flat(0xffffff, {map: readout})), x, 1.02, 0.14, right).rotation.x = -0.14;
   for (let i = 0; i < 26; i++) lit(0.05, 0.025, 0.035, [0x7fd6ff, 0xffc46b, 0x52627f, 0xff6b7a][i % 4], 1.0 + i * 0.1, 0.87, 0.42 - (i % 3) * 0.06, right);
-  soft(0.6, 0.12, 0.52, 0x4a5268, 2.0, 0.55, 1.05, right);
-  soft(0.58, 0.8, 0.14, 0x3a4154, 2.0, 0.98, 1.34, right, 0.06);
-  box(0.14, 0.5, 0.14, 0x252b3c, 2.0, 0.25, 1.05, right);
+  soft(0.6, 0.12, 0.52, 0x4a5268, 3.35, 0.55, 1.05, right);
+  soft(0.58, 0.8, 0.14, 0x3a4154, 3.35, 0.98, 1.34, right, 0.06);
+  box(0.14, 0.5, 0.14, 0x252b3c, 3.35, 0.25, 1.05, right);
 
   const lamp = new T.PointLight(0xffd9a8, 4, 7, 1.6); lamp.position.set(0.9, 3.0, 3.2); ship.add(lamp);
   return ship;

@@ -43,7 +43,7 @@ export function buildOrbitReading(T, {solid, flat, card, earth}) {
     path.lineTo(x1 - c, y1); path.lineTo(x0 + c, y1); path.lineTo(x0, y1 - c); path.lineTo(x0, y0 + c); path.closePath();
     return path;
   };
-  const WIN = [-1.15, 2.75, 0.5, 2.2, 0.34];
+  const WIN = [-2.2, 4.9, 0.5, 3.5, 0.6]; // a wall of glass: the view is the room
   const hull = (outer, hole, depth, color, z, parent) => {
     const shape = outer; shape.holes.push(hole);
     add(new T.Mesh(new T.ExtrudeGeometry(shape, {depth, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2}), solid(color)), 0, 0, z, parent);
@@ -54,29 +54,29 @@ export function buildOrbitReading(T, {solid, flat, card, earth}) {
   };
   const reading = new T.Group(); scene.add(reading);
   wall(WIN, reading);
-  box(0.07, 1.72, 0.08, 0x2a3144, 1.95, 1.35, -1.38, reading);
+  box(0.07, 3.0, 0.08, 0x2a3144, 3.15, 2.0, -1.38, reading);
   // for the climb the window is one tall pane: the landscape is the subject
   const climb = new T.Group(); scene.add(climb); climb.visible = false;
-  wall([-1.25, 2.85, 0.5, 2.82, 0.42], climb);
-  add(new T.Mesh(new T.BoxGeometry(0.035, 0.035, 0.02), flat(0xffb24a)), 2.93, 1.35, -1.27, climb);
+  wall([-2.5, 5.4, 0.46, 4.7, 0.9], climb);
+  add(new T.Mesh(new T.BoxGeometry(0.035, 0.035, 0.02), flat(0xffb24a)), 5.52, 1.35, -1.27, climb);
   const view = buildAscentSky(T); view.sky.visible = false; scene.add(view.sky);
   const ascent = (on) => { outside.visible = reading.visible = !on; climb.visible = view.sky.visible = on; comet.visible = true; planet.scale.setScalar(13); planet.position.set(2.2, -10.85, -15); planet.rotation.set(0.5, 0, 0.12); };
   // in orbit: the tall pane again, with the whole planet standing in it
   const globe = (tall) => {
     ascent(false); reading.visible = false; climb.visible = true; comet.visible = false;
-    planet.scale.setScalar(tall ? 1.9 : 2.9); planet.position.set(tall ? 0.75 : 5.7, tall ? 4.9 : 2.5, -15); planet.rotation.set(0, 0, 0);
+    planet.scale.setScalar(tall ? 2.2 : 3.9); planet.position.set(tall ? 1.1 : 6.2, tall ? 5.6 : 3, -15); planet.rotation.set(0, 0, 0);
   };
 
   // console under the window, with a few calm lights
-  soft(3.6, 0.2, 0.5, 0x1f263a, 1.0, 0.34, -1.12);
-  for (let i = 0; i < 22; i++) box(0.05, 0.025, 0.03, [0x7fd6ff, 0xffc46b, 0x52627f, 0x52627f][i % 4], -0.4 + i * 0.13, 0.455, -0.95 - (i % 3) * 0.07).material = flat([0x7fd6ff, 0xffc46b, 0x52627f, 0x52627f][i % 4]);
+  soft(7.6, 0.2, 0.5, 0x1f263a, 1.4, 0.3, -1.12);
+  for (let i = 0; i < 46; i++) box(0.05, 0.025, 0.03, [0x7fd6ff, 0xffc46b, 0x52627f, 0x52627f][i % 4], -1.5 + i * 0.13, 0.415, -0.95 - (i % 3) * 0.07).material = flat([0x7fd6ff, 0xffc46b, 0x52627f, 0x52627f][i % 4]);
   const screen = card(256, 128, (c, w, h) => {
     c.fillStyle = '#071423'; c.fillRect(0, 0, w, h); c.strokeStyle = '#59c8e8'; c.lineWidth = 3;
     c.beginPath(); c.arc(w * 0.28, h * 0.6, 38, 0, 7); c.stroke();
     c.beginPath(); c.ellipse(w * 0.28, h * 0.6, 62, 20, -0.4, 0, 7); c.stroke();
     for (let i = 0; i < 5; i++) { c.fillStyle = i % 2 ? '#ffc46b' : '#59c8e8'; c.fillRect(w * 0.58, 22 + i * 19, 40 + (i * 37) % 60, 6); }
   });
-  for (const x of [1.15, 1.85]) add(new T.Mesh(new T.PlaneGeometry(0.55, 0.27), flat(0xffffff, {map: screen})), x, 0.24, -0.86, reading);
+  for (const x of [1.15, 1.85, 2.55, 3.25]) add(new T.Mesh(new T.PlaneGeometry(0.55, 0.27), flat(0xffffff, {map: screen})), x, 0.24, -0.86, reading);
 
   // pilot seat: tall padded back, headrest, arm rests and pedestal
   const chair = new T.Group(); scene.add(chair);
