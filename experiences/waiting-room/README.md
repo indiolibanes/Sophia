@@ -4,7 +4,7 @@ A narrative game in the browser. The title borrows from Kepler's *Somnium*, an e
 
 An interactive, surreal short story in Three.js. Sophia waits for her number, the room folds into paper, and she wakes among origami blocks that lead to the Eclipse Runner.
 
-This is a **private prototype**. It builds to one HTML file that runs offline.
+This is a **prototype**, playable at [indiolibanes.dev/somnium](https://indiolibanes.dev/somnium/). It builds to one HTML file that runs offline; the portfolio hosts a copy of that file.
 
 ## Scenes
 
@@ -37,6 +37,10 @@ Two addresses skip ahead after pressing play: `#damasio` opens the room of feeli
 
 Interface languages: Brazilian Portuguese, English and Italian. "Walk by herself" plays the walking parts automatically.
 
+## Phones and small screens
+
+The layout respects notches and gesture bars. On narrow or short screens the footer shows icons in a single row, and the direction pad, hints, captions and door labels keep clear of each other. Keep it that way when changing the interface; 360×640, 390×844, 667×375, 844×390 and 1280×712 are the sizes used for review.
+
 ## Run and build
 
 Use Node 22.12 or newer.
@@ -45,6 +49,8 @@ Use Node 22.12 or newer.
 npm ci
 npm test       # builds, then checks models, strings and size
 ```
+
+The size test fails above 10 MiB, and the build is close to that limit.
 
 Open `dist/index.html` in a browser. `tests/browser.py` is an optional end-to-end check that needs Python Playwright.
 
@@ -81,5 +87,5 @@ The models are optimized derivatives, versioned at the owner's request. Their pu
 
 ## Known gaps
 
-- Not yet tested on a physical phone or a hardware GPU.
+- Not yet tested on a physical phone; frame rate has not been measured.
 - The sound mix has not had a listening review.

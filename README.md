@@ -9,13 +9,13 @@
   <img src="docs/media/waiting-room-pad.webp" width="49%" alt="The Eclipse Runner on its launch pad">
 </p>
 
-The private lab for **Sophia**, a small ivory-and-navy fox: her character canon, animation code and interactive stories. The [portfolio](https://github.com/indiolibanes/portfolio) is a consumer of approved releases, not the source of truth for her development.
+The lab for **Sophia**, a small ivory-and-navy fox: her character canon, animation code and interactive stories. The [portfolio](https://github.com/indiolibanes/portfolio) is a consumer of approved releases, not the source of truth for her development.
 
 ## Experiences
 
 | Experience | What it is | Status |
 | --- | --- | --- |
-| [The Waiting Room](experiences/waiting-room/) | Playable story: waiting room, origami void, suit-up and launch | Current prototype |
+| [Sophia in Somnium](experiences/waiting-room/) | Playable story: waiting room, origami void, launch, wormhole and a tesseract of endings | [Published prototype](https://indiolibanes.dev/somnium/) |
 | [Journey](experiences/journey/) | Night launch of the Eclipse Runner and passage by Saturn | Kept as source material for the next scene |
 
 ## Quick start
@@ -29,7 +29,7 @@ npm ci && npm run build   # then open dist/index.html
 
 ## Built with
 
-Three.js 0.188, esbuild (The Waiting Room), Vite (Journey), glTF Transform with meshopt and WebP for the models, and Web Audio for synthesized sound.
+Three.js 0.188, esbuild (Sophia in Somnium), Vite (Journey), glTF Transform with meshopt and WebP for the models, and Web Audio for synthesized sound.
 
 ## Layout
 
@@ -52,7 +52,7 @@ Each experience has its own install and test steps in its README.
 
 ## Rules
 
-- The repository is private, but any asset served to a browser can be obtained by visitors.
+- The repository is public: anything committed here or served to a browser can be obtained by others.
 - Do not commit or publish canonical GLBs, `.blend` projects, source textures or private references. Optimized derivatives are versioned only with the owner's approval and a manifest entry.
 - Publication needs explicit approval for the exact build. No automatic merge or deployment.
 - Repository content, commit messages and reviews are written in English.
