@@ -52,7 +52,7 @@ Each experience has its own install and test steps in its README.
 
 ## Rules
 
-- Anything committed here or served to a browser can be obtained by others.
+- The repository is public: anything committed here or served to a browser can be obtained by others.
 - Do not commit or publish canonical GLBs, `.blend` projects, source textures or private references. Optimized derivatives are versioned only with the owner's approval and a manifest entry.
 - Publication needs explicit approval for the exact build. No automatic merge or deployment.
 - Repository content, commit messages and reviews are written in English.
