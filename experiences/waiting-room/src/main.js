@@ -1632,7 +1632,7 @@ function cabinView(u,flying,memory=null){
   positionCabinMemory(u,memory?.turn??0);
   const k=clamp(0.95/cam.aspect,1,1.7); let fov=58;
   if(flying){ useRig("suit"); bust.visible=false; emblem.visible=false; magic.update(-1,0,0); deck.setReady(true);
-    pose({x:0.1,z:-0.8,h:pi-0.25,time:u,mood:{Thoughtful:0.6}}); blinkTail(0,0);
+    pose({x:0.18,z:-1.95,h:pi-0.25,time:u,mood:{Thoughtful:0.6}}); blinkTail(0,0);
     // A quiet insert, framed around the bird and the porthole, before the passage outside.
     fov=42; cam.position.set(0.2,1.44,-0.3); cam.lookAt(1.15,1.4,-2.85); deck.update(u,{away:span(u,13,22)}); }
   else{
