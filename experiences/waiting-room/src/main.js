@@ -1214,8 +1214,8 @@ function orbitInside(u){ // the same moment, from her seat
   const hips=seated(t,pi+1.12,{lookUp:1,turn:-0.08,mood:{Smile:0.6,Curious:0.25+0.25*Math.sin(t*0.4)}});
   const gaze=V(Math.cos(pi+1.12),0,-Math.sin(pi+1.12)); spin(B.Neck,gaze,0.12); spin(B.Head,gaze,0.2);
   const tall=cam.aspect<1; lens(36);
-  cam.position.set(tall?0.34:0.72,tall?1.4:1.2,tall?2.75:3.0);
-  turnHead(V(tall?0.4:0.74,tall?1.36:hips.y+0.5,0),36);
+  cam.position.set(tall?0.44:0.9,tall?1.5:1.35,tall?3.6:4.1);
+  turnHead(V(tall?0.5:1.3,tall?1.5:hips.y+0.75,0),36);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(reading.scene,cam);
 }
 function renderLaunch(u){
@@ -1465,7 +1465,7 @@ function readScene(t){
   reading.paint(t); note(t);
   const drift=reduced?0:span(t,0,FILM.read);
   const tall=cam.aspect<1; // on a phone, keep her in the middle
-  cam.position.set((tall?-0.1:0.1)+drift*0.25,1.15,2.55-drift*0.25); turnHead(V(tall?0.14:0.55,hips.y+0.3,0),36);
+  cam.position.set((tall?0.3:0.75)+drift*0.25,1.3,(tall?3.5:3.9)-drift*0.25); turnHead(V(tall?0.46:1.25,hips.y+(tall?0.5:0.6),0),36);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(reading.scene,cam);
 }
 // The climb from inside: she reads, looks up when the world outside changes, and the
@@ -1485,8 +1485,8 @@ function ascentCabin(u,km){
   sky.roll.value=0.1*(1-span(u,CABIN,CABIN+14)); // the horizon settles level as the ship pitches over
   const tall=cam.aspect<1, drift=reduced?0:span(u,CABIN,ORBIT);
   lens(36);
-  cam.position.set((tall?0.34:0.72)+drift*0.14,tall?1.4:1.2,(tall?2.75:3.0)-drift*0.14);
-  turnHead(V(tall?0.4:0.74,tall?1.36:hips.y+0.5,0),36);
+  cam.position.set((tall?0.44:0.9)+drift*0.14,tall?1.5:1.35,(tall?3.6:4.1)-drift*0.14);
+  turnHead(V(tall?0.5:1.3,tall?1.5:hips.y+0.75,0),36);
   if(!reduced) cam.position.y+=Math.sin(u*31)*0.0022*(1-span(u,CABIN,CABIN+10)); // the engines, still pushing hard
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(reading.scene,cam);
 }
