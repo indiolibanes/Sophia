@@ -11,7 +11,7 @@ import {buildAscent,FLY,CABIN,ORBIT,LEAVE,SATURN_AT,DOT,GATE,WRITE,DONE} from ".
 import {buildDream,DREAM} from "./dream.js";
 import {buildTesseract,TESS,ROOMS} from "./tesseract.js";
 import {clone as cloneRig} from "three/addons/utils/SkeletonUtils.js";
-import {dressFlightUniform, fixForeheadStar, CLOTH} from "./flight-uniform.mjs";
+import {dressFlightUniform, moonEye, fixForeheadStar, CLOTH} from "./flight-uniform.mjs";
 import {wearMascotBody} from "./mascot-body.mjs";
 import {prepareDressing, emptySuit} from "./dressing.mjs";
 import {createPlay, buildToys, TRICK_NAMES, THANKS} from "./play.mjs";
@@ -30,7 +30,16 @@ import s3 from "../assets/launch/3.mp3";
 import s4 from "../assets/launch/4.mp3";
 import s5 from "../assets/launch/5.mp3";
 import engineSound from "../assets/launch/engine.mp3";
-const SAMPLES={0:s0,1:s1,2:s2,3:s3,4:s4,5:s5,engine:engineSound};
+import say0 from "../assets/voice/say0.mp3";
+import say1 from "../assets/voice/say1.mp3";
+import say2 from "../assets/voice/say2.mp3";
+import say3 from "../assets/voice/say3.mp3";
+import say4 from "../assets/voice/say4.mp3";
+import say5 from "../assets/voice/say5.mp3";
+import obrigada from "../assets/voice/obrigada.mp3";
+import { createScore } from "./score.mjs";
+import { buildMouth } from "./mouth.mjs";
+const SAMPLES={0:s0,1:s1,2:s2,3:s3,4:s4,5:s5,engine:engineSound,say0,say1,say2,say3,say4,say5,obrigada};
 import {createVerticalLaunchPad} from "./launch-pad.ts";
 const $=(s)=>document.querySelector(s), vp=$("#viewport"), V=(...x)=>new T.Vector3(...x), pi=Math.PI;
 const scene=new T.Scene(), cam=new T.PerspectiveCamera(62,1,0.03,40);
@@ -641,7 +650,7 @@ function addSuit(name,model,nylon){
   model.scale.setScalar(K); const holder=new T.Group(); holder.add(model); fox.add(holder); const keep=[fox.position.clone(),fox.rotation.clone()]; fox.position.set(0,0,0); fox.rotation.set(0,0,0); fox.updateMatrixWorld(true);
   const bb=new T.Box3().setFromObject(model,true); model.position.y=-bb.min.y; fox.updateMatrixWorld(true); const hips=wp(rig.B.Hips); model.position.x-=hips.x; model.position.z-=hips.z;
   model.updateMatrixWorld(true); if(name==="flight"){ dressFlightUniform(T,model,rig.B,card); rig.helmet=buildHelmetBubble(T,model,rig.B); } if(!own) fixForeheadStar(T,model,rig.B,RIG.mascot.model);
-  if(name==="flight"){ rig.empty=emptySuit(T,cloneRig,model); rig.dressing=prepareDressing(T,model,rig.B); const stand=new T.Group(); stand.rotation.y=pi; stand.add(rig.empty); hanger.add(stand); }
+  if(name==="flight"){ rig.empty=emptySuit(T,cloneRig,model); rig.dressing=prepareDressing(T,model,rig.B); const stand=new T.Group(); stand.add(rig.empty); hanger.add(stand); }
   model.visible=false; RIG[name]=rig; fox.position.copy(keep[0]); fox.rotation.copy(keep[1]);
 }
 function face(w){ const shut=clamp(((w.Blink_Both||0)-0.2)/0.6); w={...w,Blink_Both:shut}; for(const k in w) if(k!=="Blink_Both") w[k]*=1-shut;
@@ -874,7 +883,7 @@ function overlay(cap,veil=0,next=0,pale=false,alpha=1){
 const clearMem=()=>mc.clearRect(0,0,mem.width,mem.height);
 
 function renderExplore(){
-  stage(false); useRig("mascot"); labMode(0,0); $("#nextbtn").hidden=true; $("#count").hidden=true;
+  stage(false); useRig(visit==="waiting"?"flight":"mascot"); labMode(0,0); $("#nextbtn").hidden=true; $("#count").hidden=true;
   $("#black").style.opacity=0;
   blinkTail(0,0); foldPeople(0); ring.visible=true; ring.material.opacity=0.55+0.3*Math.sin(clock*3);
   const standing=P.intro<1;
@@ -944,7 +953,7 @@ function dissolve(t,outside){
   hidden.forEach((o)=>o.visible=false); scene.background=null; fox.visible=ready; r.autoClear=false; r.clearDepth(); r.render(scene,cam);
   r.autoClear=true; scene.background=bg; hidden.forEach((o)=>o.visible=true); island.visible=false;
 }
-function draw(){ if(!ready) return; $("#note").hidden=true; if(mode==="tess"){ renderTess(); return; } if(mode==="feel"||mode==="feelEnd"){ renderFeel(); return; } if(mode!=="cine"&&mode!=="end") $("#relaunch").hidden=$("#autocam").hidden=true; support.visible=mode==="cine"&&now<WEND; if(mode==="film"||mode==="filmEnd"){ renderFilm(P.t); return; } if(mode==="hop"||mode==="board"){ renderHop(); return; } if(mode==="cabin"){ renderCabin(); return; } if(mode==="cine"||mode==="end"||mode==="wait"){ renderCine(Math.min(now,CINE)); if(mode==="wait") $("#nextbtn").hidden=false; } else if(mode==="title"){ P.intro=0; renderExplore(); overlay(L.intro); ring.visible=false; } else renderExplore(); }
+function draw(){ if(!ready) return; $("#note").hidden=true; if(mode==="ending"){ fillEnding(); return; } if(mode==="tess"){ renderTess(); return; } if(mode==="feel"||mode==="feelEnd"){ renderFeel(); return; } if(mode!=="cine"&&mode!=="end") $("#relaunch").hidden=$("#autocam").hidden=true; support.visible=mode==="cine"&&now<WEND; if(mode==="film"||mode==="filmEnd"){ renderFilm(P.t); return; } if(mode==="hop"||mode==="board"){ renderHop(); return; } if(mode==="cabin"){ renderCabin(); return; } if(mode==="cine"||mode==="end"||mode==="wait"){ renderCine(Math.min(now,CINE)); if(mode==="wait") $("#nextbtn").hidden=false; } else if(mode==="title"){ P.intro=0; renderExplore(); overlay(L.intro); ring.visible=false; } else renderExplore(); }
 
 // ---------- waking up in the void ----------
 const voidSky=new T.HemisphereLight(0xaab8ff,0x2a2038,1.7); voidScene.add(voidSky);
@@ -1111,7 +1120,7 @@ const skyLight=new T.HemisphereLight(0x6f86c9,0x07070d,0.9); space.add(skyLight)
 const rim=new T.DirectionalLight(0xffd9a0,2.2); rim.position.set(-6,3,2); space.add(rim);
 const celestial=buildCelestial(T,space);
 const dream=buildDream(T,{card});
-const tess=buildTesseract(T,{card});
+const tess=buildTesseract(T,{card,emblem:moonEye});
 const night=new T.BufferGeometry(); night.setAttribute("position",new T.Float32BufferAttribute(Array.from({length:900},()=>{const a=rnd()*pi*2, y=rnd()*2-1, q=Math.sqrt(1-y*y); return [Math.cos(a)*q*300,y*300,Math.sin(a)*q*300];}).flat(),3));
 const nightStars=new T.Points(night,new T.PointsMaterial({color:0x9fb0d8,size:1.3,sizeAttenuation:false})); space.add(nightStars);
 const earth=new T.Group(); space.add(earth);
@@ -1178,11 +1187,40 @@ function lookAround(u){
   spaceCam.position.sub(pivot).applyQuaternion(orbitQ).add(pivot); spaceCam.quaternion.premultiply(orbitQ);
 }
 let wasAboard=false;
+// ---------- the viewer takes the controls on the long leg of the voyage ----------
+const PILOT=[LEAVE+0.8,DOT], mouth=buildMouth(T); space.add(mouth.object);
+const pilot={x:0,y:0,vx:0,vy:0,plane:0,mix:[1,0,0]};
+const piloting=()=>mode==="cine"&&stay.play<0&&now-WEND>=PILOT[0]&&now-WEND<PILOT[1];
+function pilotReset(){ Object.assign(pilot,{x:0,y:0,vx:0,vy:0,plane:0,mix:[1,0,0]}); }
+function pilotStep(dt){
+  const on=piloting(), ax=on?(keys.has("right")?1:0)-(keys.has("left")?1:0):0, ay=on?(keys.has("up")?1:0)-(keys.has("down")?1:0):0;
+  pilot.vx+=(ax*7-pilot.vx*3)*dt; pilot.vy+=(ay*7-pilot.vy*3)*dt;
+  pilot.x=clamp(pilot.x+pilot.vx*dt,-3.4,3.4); pilot.y=clamp(pilot.y+pilot.vy*dt,-2.2,2.2);
+  pilot.mix=pilot.mix.map((v,i)=>v+((i===pilot.plane?1:0)-v)*Math.min(1,dt*3));
+}
+function nextPlane(){ pilot.plane=(pilot.plane+1)%3; look.yaw=look.pitch=0; sfx("blip"); if(paused){ pilot.mix=[0,1,2].map((i)=>i===pilot.plane?1:0); draw(); } }
+// the ship goes where she steers it, and the camera keeps the chosen angle on it
+function pilotView(u){
+  const ease_=span(u,PILOT[0],PILOT[0]+1.2), near=span(u,DOT-8,DOT-0.4);
+  mouth.update(u>=DOT?0:near,spaceCam,reduced?0:u);
+  if(u<PILOT[0]||u>=PILOT[1]) return;
+  rocket.position.x+=pilot.x*ease_; rocket.position.y+=pilot.y*ease_; rocket.rotation.z+=(pilot.vy*0.07-pilot.vx*0.09)*ease_;
+  const ship=rocket.position, h=rocket.rotation.z, ahead=V(-Math.sin(h),Math.cos(h),0), tall=cam.aspect<1;
+  const views=[null,
+    [ship.clone().addScaledVector(ahead,-2.6).add(V(0,0.55,tall?3.4:2.3)), ship.clone().addScaledVector(ahead,1.6)],
+    [ship.clone().add(V(0.5,0.25,tall?3.6:2.4)), ship.clone().addScaledVector(ahead,0.25)]];
+  spaceCam.updateMatrixWorld();
+  const wide=spaceCam.position.clone(), middle=wide.clone().addScaledVector(spaceCam.getWorldDirection(V()),wide.distanceTo(ship));
+  const eye=wide.clone().multiplyScalar(pilot.mix[0]), aim=middle.clone().multiplyScalar(pilot.mix[0]);
+  for(const i of [1,2]){ eye.addScaledVector(views[i][0],pilot.mix[i]); aim.addScaledVector(views[i][1],pilot.mix[i]); }
+  const back=span(u,DOT-1.4,DOT); spaceCam.position.copy(eye.lerp(wide,back)); spaceCam.lookAt(aim.lerp(middle,back));
+}
+
 // Two places in the voyage where nothing hurries: the whole Earth, seen from outside or
 // from her seat, and then a while of play in the Recreation Deck.
 const PLAY=20, ORBIT_HOLD=ORBIT+9, PLAY_AT=LEAVE-0.2;
 const stay={inside:false,orbit:false,holdAt:ORBIT_HOLD,linger:0,play:-1,played:false,back:-9};
-function stayReset(){ Object.assign(stay,{inside:false,orbit:false,holdAt:ORBIT_HOLD,linger:0,play:-1,played:false,back:-9}); $("#peek").hidden=$("#onward").hidden=$("#tricks").hidden=true; toys.group.visible=false; }
+function stayReset(){ pilotReset(); Object.assign(stay,{inside:false,orbit:false,holdAt:ORBIT_HOLD,linger:0,play:-1,played:false,back:-9}); $("#peek").hidden=$("#onward").hidden=$("#tricks").hidden=true; toys.group.visible=false; }
 const inOrbit=()=>mode==="cine"&&stay.play<0&&now-WEND>=ORBIT+0.8&&now-WEND<PLAY_AT;
 function voyageButtons(){
   $("#peek").hidden=!inOrbit(); $("#peek").textContent=stay.inside?L.peekOut:L.peekIn;
@@ -1206,19 +1244,27 @@ function playScene(){
   look.yaw=look.pitch=0; fox.visible=ready; rocket.visible=false; renderPlay(); clearMem();
   $("#note").hidden=true; $("#count").hidden=$("#alt").hidden=$("#relaunch").hidden=$("#autocam").hidden=$("#hint").hidden=true;
   $("#black").style.opacity=Math.max(1-span(play.state.t,0,0.6),span(play.state.thanksT,THANKS-0.5,THANKS));
-  overlay(play.state.mode==="thanks"?L.thanks:L.playHint,0,0,false,play.state.mode==="thanks"?line(play.state.thanksT,0.9,THANKS):line(play.state.t,0.8,6)); voyageButtons();
+  overlay(play.state.mode==="thanks"?"":L.playHint,0,0,false,line(play.state.t,0.8,6)); voyageButtons();
 }
 function orbitInside(u){ // the same moment, from her seat
   stage(3); useRig("flight"); strapIn(); reading.globe(cam.aspect<1); $("#note").hidden=true; fox.visible=ready; fox.scale.setScalar(1);
   const t=u+stay.linger-ORBIT;
   const hips=seated(t,pi+1.12,{lookUp:1,turn:-0.08,mood:{Smile:0.6,Curious:0.25+0.25*Math.sin(t*0.4)}});
   const gaze=V(Math.cos(pi+1.12),0,-Math.sin(pi+1.12)); spin(B.Neck,gaze,0.12); spin(B.Head,gaze,0.2);
-  const tall=cam.aspect<1; lens(36);
-  cam.position.set(tall?0.44:0.9,tall?1.5:1.35,tall?3.6:4.1);
-  turnHead(V(tall?0.5:1.3,tall?1.5:hips.y+0.75,0),36);
+  const tall=cam.aspect<1; lens(41);
+  cam.position.set(tall?0.55:1.3,tall?1.58:1.45,4.3);
+  turnHead(V(tall?0.68:2.05,tall?1.52:hips.y+0.8,0),41);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(reading.scene,cam);
 }
+let warmed=false;
+function warmPlay(){
+  if(warmed||!ready) return; warmed=true;
+  stage(2); useRig("flight"); toys.group.visible=true; smileMouth(1); fox.visible=true;
+  cam.position.set(0,1.4,2.6); cam.lookAt(0,1.2,-0.8); cam.updateMatrixWorld(); r.compile(cabin,cam); r.render(cabin,cam);
+  toys.group.visible=false; smileMouth(0);
+}
 function renderLaunch(u){
+  if(u<1.2||(u>=ORBIT-0.4&&u<ORBIT+0.2)) warmPlay();
   if(stay.play>=0){ showTries(false); $("main").classList.add("launch"); playScene(); return; }
   showTries(false); $("main").classList.add("launch"); stage(true); useRig("suit"); paws.forEach((g)=>g.visible=false); body.visible=false; fox.visible=false; ring.visible=false;
   space.add(rocket,lpad.group); hatch.visible=u<2; rocket.visible=true; lpad.group.visible=u<FLY;
@@ -1235,6 +1281,7 @@ function renderLaunch(u){
   const dreaming=u>=GATE&&u<WRITE;
   if(!dreaming) cam.up.set(0,1,0);
   ascent.update(u,spaceCam,reduced,lift,stay.linger);
+  pilotView(u);
   lookAround(u);
   spaceCam.fov=360/pi*Math.atan(Math.tan(spaceCam.fov*pi/360)*look.zoom); // the viewer comes closer or falls back
   $("#relaunch").hidden=u<FLY;
@@ -1254,58 +1301,111 @@ function renderLaunch(u){
     span(u,SATURN_AT-0.9,SATURN_AT)*(1-span(u,SATURN_AT,SATURN_AT+1.2)),span(u,DOT-1.2,DOT)*(1-span(u,DOT,DOT+1.6)),span(u,GATE-0.7,GATE)*(1-span(u,GATE,GATE+0.6)),span(u,GATE+DREAM.hall-0.5,GATE+DREAM.hall)*(1-span(u,GATE+DREAM.hall,GATE+DREAM.hall+0.9)),span(u,WRITE-1.4,WRITE),memory.blackout);
   writing(u); voyageButtons();
   if(u>=ORBIT&&clock-stay.back<0.8) $("#black").style.opacity=1-(clock-stay.back)/0.8;
-  $("#nextbtn").hidden=mode!=="end"; $("#hint").hidden=!(aboard&&u<CABIN+5.5); $("#hint").textContent=L.lookHint;
+  const steer=u>=PILOT[0]&&u<PILOT[1]&&mode==="cine"; $("main").classList.toggle("pilot",steer);
+  $("#nextbtn").hidden=mode!=="end"; $("#hint").hidden=!((aboard&&u<CABIN+5.5)||(steer&&u<PILOT[0]+7)); $("#hint").textContent=steer?($("main").classList.contains("touch")||matchMedia("(pointer:coarse)").matches?L.pilotTouch:L.pilotHint):L.lookHint;
   let cap="", a=0;
-  for(const [x0,x1,key_] of [[0.8,3.2,"window"],[ORBIT+2,ORBIT+8,"orbit"],[58,63,"journey"],[DOT+2,GATE-0.3,"dot"],[DONE-2,999,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
+  for(const [x0,x1,key_] of [[0.8,3.2,"window"],[ORBIT+2,ORBIT+8,"orbit"],[58,63,"journey"],[DOT-7,DOT-1.4,"ahead"],[DOT+2,GATE-0.3,"dot"],[DONE-2,999,"more"]]){ const v=line(u,x0,x1); if(v){cap=L[key_];a=v;} }
   [[10,15],[19.5,23.5],[24.5,29.8],[31,35.8],[38.5,42.5]].forEach(([x0,x1],i)=>{ const v=line(u,GATE+DREAM.ride+x0,GATE+DREAM.ride+x1); if(v){cap=L.dream[i];a=v;} });
   { const v=line(u,GATE+2.5,GATE+8); if(v){cap=L.ride;a=v;} }
   overlay(cap,0,0,false,a);
 }
-// ---------- the tesseract: every room there could be, and the few she picks ----------
-let tessT=0, tessPick=null, tessGone=0, tessHover=null;
+// ---------- the tesseract: every room there could be, and the few that open ----------
+// Each open room can be flown to and lived in, and each one ends in its own way.
+// Five endings open the last door.
+let tessT=0, tessGoal=null, tessHover=null, tessIn=-1, tessDoor=0, tessNote=-9, visit=null;
+const ENDS=ROOMS.slice(0,5), LETTERS={waiting:"A",orbit:"B",deck:"C",empty:"D",feeling:"E",last:"Z"};
+let endings=new Set(); try{ endings=new Set(JSON.parse(localStorage.getItem("sophia-endings")||"[]")); }catch{}
+const collected=()=>ENDS.filter((id)=>endings.has(id)).length;
+const opens=(i)=>ROOMS[i]==="piano"?false:ROOMS[i]==="last"?collected()===ENDS.length:true;
 const doorBox=$("#doors");
 const doorButtons=ROOMS.map((id,i)=>{ const b=document.createElement("button"); b.type="button"; b.dataset.room=id; doorBox.append(b);
   b.addEventListener("click",()=>pickRoom(i)); for(const on of ["pointerenter","focus"]) b.addEventListener(on,()=>{ tessHover=i; if(paused) draw(); });
   for(const off of ["pointerleave","blur"]) b.addEventListener(off,()=>{ tessHover=null; if(paused) draw(); }); return b; });
-function startTess(){ $("main").classList.remove("launch"); leaveLaunch(); look.yaw=look.pitch=0; document.exitPointerLock?.(); mode="tess"; tessT=0; tessPick=null; tessHover=null; tessGone=0; paused=false; keys.clear(); leap=null; auto=false; yay(false); say(); stopScore(); blush(0);
+function startTess(back=null){ $("main").classList.remove("launch"); leaveLaunch(); look.yaw=look.pitch=0; document.exitPointerLock?.(); mode="tess"; visit=null; tessGoal=tessHover=null; tessIn=-1; paused=false; keys.clear(); leap=null; auto=false; yay(false); say(); stopScore(); blush(0);
+  tessT=back===null?0:TESS.choose+1; tess.home(back===null?null:ROOMS.indexOf(back));
   $("main").dataset.mode="tess"; $("#nextbtn").hidden=true; $("#count").hidden=true; $("#tries").hidden=true; $("#note").hidden=true; $("#bar").style.width="0"; setPlay("pause"); renderTess(); }
-// the piano room is still being dreamed; the others open
-function pickRoom(i){ if(mode!=="tess"||tessPick!==null||tessT<TESS.choose) return; audio(); paused=false; setPlay("pause");
-  if(ROOMS[i]==="piano"){ tessHover=i; sfx("ting"); tessSoon=tessT+3; return; }
-  tessPick=i; tessGone=0; sfx("go"); }
-let tessSoon=0;
-function enterRoom(id){
+// she is sent to a door; a locked one only says so
+function pickRoom(i){ if(mode!=="tess"||tessIn>=0||tessT<TESS.choose) return; audio(); paused=false; setPlay("pause");
+  if(!opens(i)){ tessNote=tessT; sfx("ting"); return; }
+  tessGoal=i; sfx("hop"); }
+function enterRoom(id,visiting=false){
+  visit=visiting?id:null; $("#ending").hidden=true;
   if(id==="feeling"){ startFeel(); return; }
-  if(id==="waiting"){ reset(); return; }
-  if(id==="empty"){ startLaunch(); now=WEND+GATE-0.6; while(fired<events.length&&events[fired][0]<=now) fired++; setPlay("pause"); return; }
-  startFilm(); if(id==="deck") P.t=FILM.read;
+  if(id==="waiting"){ reset(); if(visiting){ Object.assign(P,{x:1.05,z:1.15,h:0.75,face:0.75,intro:1,third:true}); $("#view").textContent=L.first; } return; }
+  if(id==="empty"){ startLaunch(); now=WEND+GATE+(visiting?DREAM.hall-0.6:-0.6); while(fired<events.length&&events[fired][0]<=now) fired++; setPlay("pause"); return; }
+  startFilm(); if(id==="deck"){ P.t=FILM.read; play.reset(); }
 }
+// the card that closes a visit
+function finishRoom(id){
+  const known=endings.has(id); endings.add(id); try{ localStorage.setItem("sophia-endings",JSON.stringify([...endings])); }catch{}
+  mode="ending"; visit=id; paused=false; keys.clear(); stopScore(); say(); yay(false); sfx(known?"ting":"box"); $("#nextbtn").hidden=true; $("#hint").hidden=true; $("#black").style.opacity=0; overlay("");
+  fillEnding(); $("#ending").hidden=false; $("#ending button").focus({preventScroll:true});
+}
+function fillEnding(){
+  if(!visit||!L.endings[visit]) return; const [title,text]=L.endings[visit], card_=$("#ending");
+  card_.querySelector(".letter").textContent=L.ending+" "+LETTERS[visit];
+  card_.querySelector("h2").textContent=title; card_.querySelector(".text").textContent=text;
+  card_.querySelector(".count").textContent=collected()===ENDS.length?(visit==="last"?L.allDone:L.lastOpen):L.endingsCount+" "+collected()+"/"+ENDS.length;
+  card_.querySelector("button").textContent=L.backToRooms;
+}
+$("#ending button").addEventListener("click",()=>{ const from=visit; $("#ending").hidden=true; ac&&ac.resume(); startTess(from); });
 function tessStep(dt){
   const before=tessT; tessT+=dt; const cue=(t,name)=>before<t&&tessT>=t&&sfx(name);
   cue(0.3,"zap"); cue(TESS.dive,"go"); cue(TESS.choose,"ting");
-  if(tessPick!==null&&(tessGone+=dt)>=TESS.fly){ enterRoom(ROOMS[tessPick]); return; }
+  if(tessT>=TESS.choose&&tessIn<0){
+    const f=(keys.has("up")?1:0)-(keys.has("down")?1:0), s=(keys.has("right")?1:0)-(keys.has("left")?1:0);
+    if(f||s) tessGoal=null;
+    const at=tess.step(dt,{f,s},look,tessGoal,opens);
+    if(at!==null){ tessIn=tessT; tessDoor=at; tessGoal=null; sfx("go"); }
+  }
+  if(tessIn>=0&&ROOMS[tessDoor]!=="last"&&tessT-tessIn>=TESS.fly){ enterRoom(ROOMS[tessDoor],true); return; }
+  if(tessIn>=0&&ROOMS[tessDoor]==="last"&&tessT-tessIn>=5){ renderTess(); finishRoom("last"); return; }
   renderTess();
 }
 function renderTess(){
-  stage(5); const her=tess.update(tessT,cam,reduced,look,tessPick,tessGone,tessHover);
-  cam.fov=48; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-  useRig("mascot"); fox.visible=ready&&her.visible;
-  if(fox.visible){ const curious=tessPick===null&&tessHover!==null;
-    pose({x:her.x,z:her.z,h:pi-her.turn,time:tessT,lift:her.y,spread:0.45,mood:{Smile:0.45,Surprised:curious?0.35:span(tessT,TESS.choose,TESS.choose+0.4)*(1-span(tessT,TESS.choose+1.5,TESS.choose+2.2))}});
-    fox.updateMatrixWorld(true); blinkTail(0.35,tessT); }
+  const whole=tessIn>=0&&ROOMS[tessDoor]==="last"?span(tessT,tessIn,tessIn+4.5):0;
+  stage(5); const her=tess.update(tessT,cam,reduced,look,tessGoal,tessHover,{open:opens,whole});
+  cam.fov=cam.aspect<0.95?58:52; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  useRig("flight"); magic.update(-1,0,0); fox.visible=ready&&her.visible;
+  if(fox.visible){ const move=clamp(her.speed/3);
+    pose({x:her.x,z:her.z,h:her.h,time:tessT,lift:her.y-0.45,spread:0.28+0.4*move,mood:{Smile:0.4+0.4*whole,Curious:tessHover!==null?0.4:0,Surprised:span(tessT,TESS.choose,TESS.choose+0.4)*(1-span(tessT,TESS.choose+1.4,TESS.choose+2))}});
+    // she swims through: the body leans into the flight and the legs paddle
+    const fwd=V(-Math.sin(her.h),0,-Math.cos(her.h)), across=V(1,0,0).applyAxisAngle(V(0,1,0),her.h+pi), centre=V(her.x,her.y,her.z);
+    const lean=new T.Quaternion().setFromAxisAngle(V().crossVectors(V(0,1,0),fwd).normalize(),move*0.75);
+    fox.position.sub(centre).applyQuaternion(lean).add(centre); fox.quaternion.premultiply(lean); fox.updateMatrixWorld(true);
+    const beat=reduced?0:Math.sin(tessT*(4+move*6))*(0.1+move*0.35);
+    for(const [name,side] of [["Left",1],["Right",-1]]){ spin(B[name+"UpLeg"],across,beat*side); spin(B[name+"Leg"],across,Math.abs(beat)*0.5); }
+    fox.updateMatrixWorld(true); RIG.flight.dressing.thrust(tessT,move); blinkTail(0.3,tessT); }
   r.render(tess.scene,cam);
-  // the names sit under their doors
-  const open=tessT>=TESS.choose&&tessPick===null; doorBox.hidden=!open;
-  if(open){ const c=r.domElement, v=V();
-    tess.doors.forEach((d,i)=>{ const b=doorButtons[i]; v.set(0,-0.72,0); d.group.localToWorld(v); v.project(cam);
-      b.textContent=L.rooms[i]; b.style.left=(c.offsetLeft+(v.x+1)/2*c.clientWidth)+"px"; b.style.top=(c.offsetTop+(1-v.y)/2*c.clientHeight)+"px"; }); }
-  $("#black").style.opacity=Math.max(1-span(tessT,0,0.6),tessPick===null?0:span(tessGone,TESS.fly-0.5,TESS.fly));
+  // each name sits under its door, or waits at the edge of the screen pointing to it
+  const open=tessT>=TESS.choose&&tessIn<0&&mode==="tess"; doorBox.hidden=!open;
+  if(open){ const c=r.domElement, v=V(), taken=[];
+    tess.doors.forEach((d,i)=>{ const b=doorButtons[i], id=ROOMS[i]; b.hidden=!d.group.visible; if(b.hidden) return;
+      v.set(0,-0.78,0); d.group.localToWorld(v); const behind=v.clone().applyMatrix4(cam.matrixWorldInverse).z>0; v.project(cam);
+      let x=(v.x+1)/2*c.clientWidth, y=(1-v.y)/2*c.clientHeight;
+      if(behind){ x=c.clientWidth-x; y=c.clientHeight*0.82; }
+      const label=(opens(i)?"":"🔒 ")+L.rooms[i]+(endings.has(id)?" · "+LETTERS[id]+" ✓":""); if(b.textContent!==label) b.textContent=label;
+      const half=b.offsetWidth/2+6, cx=clamp(x,half,c.clientWidth-half), off=behind||x!==cx||y<50||y>c.clientHeight-50;
+      let cy=clamp(y,56,c.clientHeight-46);
+      for(const [px,py,pw] of taken) if(Math.abs(cy-py)<38&&Math.abs(cx-px)<pw+half) cy=py+40>c.clientHeight-46?py-40:py+40;
+      taken.push([cx,cy,half]);
+      b.classList.toggle("far",off); b.style.left=(c.offsetLeft+cx)+"px"; b.style.top=(c.offsetTop+cy)+"px"; }); }
+  $("main").classList.toggle("pilot",open);
+  $("#black").style.opacity=Math.max(1-span(tessT,0,0.6),tessIn<0||ROOMS[tessDoor]==="last"?0:span(tessT-tessIn,TESS.fly-0.7,TESS.fly));
   let cap="", a=0;
   for(const [x0,x1,key_] of [[0.8,TESS.dive,0],[TESS.dive+0.6,TESS.choose+2.6,1]]){ const v=line(tessT,x0,x1); if(v){cap=L.tess[key_];a=v;} }
-  if(tessT<tessSoon&&tessPick===null){ cap=L.tess[2]; a=1; }
-  overlay(cap,0,0,false,a); $("#hint").hidden=true;
+  if(whole>0){ cap=L.tess[3]; a=span(tessT,tessIn+0.8,tessIn+1.6); }
+  else if(tessT-tessNote<3){ cap=L.tess[2]; a=1; }
+  overlay(cap,0,0,false,a);
+  $("#hint").hidden=!(open&&tessT<TESS.choose+9); $("#hint").textContent=$("main").classList.contains("touch")||matchMedia("(pointer:coarse)").matches?L.roomsTouch:L.roomsHint;
 }
-window.tessTest=(t,o={})=>{ startTess(); tessT=t; tessHover=o.hover??null; tessPick=o.pick??null; tessGone=o.gone??0; paused=true; renderTess(); };
+// a tap on any other cell of the lattice finds it locked
+function knock(e){ if(mode!=="tess"||tessIn>=0||tessT<TESS.choose) return; const box_=r.domElement.getBoundingClientRect(), ray=new T.Raycaster();
+  ray.setFromCamera(new T.Vector2((e.clientX-box_.left)/box_.width*2-1,1-(e.clientY-box_.top)/box_.height*2),cam);
+  const hit_=tess.doors.findIndex((d)=>d.group.visible&&ray.intersectObject(d.picture).length);
+  if(hit_>=0) pickRoom(hit_); else { tessNote=tessT; tessGoal=null; sfx("ting"); } }
+window.tessTest=(t,o={})=>{ startTess(); tessT=t; tessHover=o.hover??null; if(o.look) Object.assign(look,o.look); if(o.door!==undefined) tess.home(o.door); paused=true; renderTess(); };
+window.endingTest=(id,ids)=>{ if(ids) endings=new Set(ids); startTess(id); paused=true; finishRoom(id); };
 // ---------- the room of what is felt ----------
 const feeling=buildFeeling(T,{card});
 let feelT=0, poked=-9;
@@ -1318,12 +1418,13 @@ function feelStep(dt){
   for(let i=0;i<6;i++) cue(FEEL.memory+0.6+i*0.5,"ting");
   cue(FEEL.choose+0.4,"box"); cue(FEEL.choose+4,"hi"); cue(FEEL.whole+0.5,"hum");
   renderFeel(); $("#bar").style.width=(100*clamp(feelT/FEEL.end))+"%";
+  if(feelT>=FEEL.end&&visit==="feeling"){ finishRoom("feeling"); return; }
   if(feelT>=FEEL.end){ mode="feelEnd"; setPlay("replay"); $("#nextbtn").textContent=L.next+" ▶"; $("#nextbtn").hidden=false; }
 }
 function renderFeel(){
   const t=Math.min(feelT,FEEL.end); stage(6); lens(46);
   const her=feeling.update(t,cam,reduced,look,Math.max(0,1-(clock-poked)*2));
-  cam.updateProjectionMatrix(); cam.updateMatrixWorld(); useRig("mascot"); fox.visible=ready;
+  cam.updateProjectionMatrix(); cam.updateMatrixWorld(); useRig(visit?"flight":"mascot"); fox.visible=ready;
   if(fox.visible){
     pose({x:her.x,z:her.z,h:pi-her.turn,time:t,lift:her.y,spread:Math.max(her.startled*0.5,her.whole*(1-her.paws)*0.5,0.12),
       mood:{Surprised:her.startled,Blink_Both:her.shut,Smile:Math.max(her.lean,her.whole,her.remember*0.6,span(t,FEEL.emotion+4.8,FEEL.emotion+5.6)*(1-her.notice))}});
@@ -1364,7 +1465,7 @@ function renderDream(d){
   }
   r.render(dream.scene,cam);
 }
-function leaveLaunch(){ stayReset(); $("#doors").hidden=true; cam.up.set(0,1,0); look.yaw=look.pitch=0; look.zoom=1; look.id=null; $("#autocam").hidden=true; $("#relaunch").hidden=true; ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
+function leaveLaunch(){ $("#ending").hidden=true; $("main").classList.remove("pilot"); stayReset(); $("#doors").hidden=true; cam.up.set(0,1,0); look.yaw=look.pitch=0; look.zoom=1; look.id=null; $("#autocam").hidden=true; $("#relaunch").hidden=true; ascent.off(); $("#alt").hidden=true; $("#letters").hidden=true; }
 // Her handwriting closes the story, stroke by stroke in the order it was written.
 // Each pixel stores when the pen reached it (red), its ink (green) and its colour (blue).
 const pen=(()=>{
@@ -1526,9 +1627,9 @@ function ascentCabin(u,km){
   sky.travel.value=reduced?0:t*0.035+t*t*0.0042; // slow at first, then fast: the climb has turned sideways
   sky.roll.value=0.1*(1-span(u,CABIN,CABIN+14)); // the horizon settles level as the ship pitches over
   const tall=cam.aspect<1, drift=reduced?0:span(u,CABIN,ORBIT);
-  lens(36);
-  cam.position.set((tall?0.44:0.9)+drift*0.14,tall?1.5:1.35,(tall?3.6:4.1)-drift*0.14);
-  turnHead(V(tall?0.5:1.3,tall?1.5:hips.y+0.75,0),36);
+  lens(41);
+  cam.position.set((tall?0.55:1.3)+drift*0.14,tall?1.58:1.45,(4.3)-drift*0.14);
+  turnHead(V(tall?0.68:2.05,tall?1.52:hips.y+0.8,0),41);
   if(!reduced) cam.position.y+=Math.sin(u*31)*0.0022*(1-span(u,CABIN,CABIN+10)); // the engines, still pushing hard
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(reading.scene,cam);
 }
@@ -1561,12 +1662,12 @@ function renderPlay(){
   const pull=clamp(speed*0.035,0,0.09)*move; fox.scale.set(1-pull*0.5,1+pull,1-pull*0.5); fox.updateMatrixWorld(true);
   smileMouth(smile);
   blush(smile*0.9); blinkTail(0.12+0.4*s.happy,t);
-  toys.update(s); paintWindow(t,false); deck.setReady(false); deck.update(t,{held:s.ball});
+  RIG.flight.dressing.thrust(t,clamp(speed/2.2)); toys.update(s); paintWindow(t,false); deck.setReady(false); deck.update(t,{held:s.ball});
   const tall=cam.aspect<1, close=span(thanks,0.4,1.8), follow=tall?0.72:0.22;
   lens(tall?40:50); cam.position.set(s.pos.x*follow*(1-close),1.4-close*0.1,(tall?2.4:2.85)-close*(tall?0.4:0.9)); cam.lookAt(s.pos.x*(tall?0.8:0.35)*(1-close),(tall?1.38:1.25)-close*(tall?0.25:0.08),-0.8+close*0.6);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(cabin,cam); fox.scale.setScalar(1);
 }
-function playSounds(){ const names={catch:"hi",toss:"hop",trick:"uuh",hoop:"ting",bounce:"blip",thanks:"hum"}; for(const e of play.state.events.splice(0)) sfx(names[e]); }
+function playSounds(){ const names={catch:"hi",toss:"hop",trick:"uuh",hoop:"ting",bounce:"blip",thanks:"hum"}; for(const e of play.state.events.splice(0)){ sfx(names[e]); if(e==="thanks"){ yay(L.obrigada,2600); clip("obrigada",1.3); } } }
 function renderFilm(t){
   paws.forEach((g)=>g.visible=false); body.visible=false; ring.visible=false; fox.visible=ready; rocket.visible=false; fox.scale.setScalar(1);
   blush(0); const first=t<FILM.read;
@@ -1583,6 +1684,8 @@ function filmStep(dt){
   const before=P.t; P.t+=dt; const cue=(t,name)=>before<t&&P.t>=t&&sfx(name);
   cue(0.2,"call"); cue(3.0,"ting"); cue(3.3,"hum"); cue(5.1,"paper");
   if(before<FILM.read&&P.t>=FILM.read) play.reset();
+  if(visit==="orbit"&&P.t>=FILM.read){ finishRoom("orbit"); return; }
+  if(visit==="deck"&&P.t>=FILM.end){ finishRoom("deck"); return; }
   if(P.t>=FILM.read){ if(P.t>=FILM.end-THANKS) play.thank(); play.step(dt); playSounds(); }
   renderFilm(P.t);
   if(P.t>=FILM.end){ mode="filmEnd"; setPlay("replay"); $("#nextbtn").textContent=L.next+" ▶"; $("#nextbtn").hidden=false; }
@@ -1609,8 +1712,8 @@ const hanger=new T.Group(); hanger.position.y=0.12; bust.add(hanger);
 const dressAt=(t)=>{ for(let i=1;i<DRESS.length;i++) if(t<DRESS[i][0]){ const [a,x]=DRESS[i-1], [b,y]=DRESS[i]; return t<a?x:x+(y-x)*(t-a)/(b-a); } return 1; };
 // the camera goes from part to part: when, where to look, and from where
 const between=(a,b)=>wp(B[a]).lerp(wp(B[b]),0.55);
-const CLOSE=[[1.75,()=>between("LeftArm","LeftHand"),[0.32,0.12,1.02]],[3.35,()=>between("RightArm","RightHand"),[-0.32,0.12,1.02]],
-  [5.0,()=>wp(B.Spine2).add(V(0,-0.03,0)),[0.08,0.08,1.12]],[6.8,()=>between("LeftFoot","RightFoot").add(V(0,0.12,0)),[0.4,0.34,1.1]],[9.15,null]];
+const CLOSE=[[1.75,()=>between("LeftArm","LeftHand"),[0.2,0.07,0.6]],[3.35,()=>between("RightArm","RightHand"),[-0.2,0.07,0.6]],
+  [5.0,()=>wp(B.Spine2).add(V(0,-0.02,0)),[0.05,0.05,0.66]],[6.8,()=>between("LeftFoot","RightFoot").add(V(0,-0.01,0)),[0.4,0.34,1.08]],[9.15,null]];
 let caught=false;
 let suitT=-1, suited=false, afterT=0;
 const LINGER=16, AFTER_CATCH=5; // seconds to play once dressed before the ship leaves
@@ -1636,7 +1739,7 @@ function cabinView(u,flying,memory=null){
     // A quiet insert, framed around the bird and the porthole, before the passage outside.
     fov=42; cam.position.set(0.2,1.44,-0.3); cam.lookAt(1.15,1.4,-2.85); deck.update(u,{away:span(u,13,22)}); }
   else{
-    const changing=suitT>=0&&suitT<CHANGE, swapped=suited&&suitT>=SWAP; useRig(swapped?"flight":"mascot"); if(swapped) RIG.flight.dressing.set(changing?dressAt(suitT):1);
+    const changing=suitT>=0&&suitT<CHANGE, swapped=suited&&suitT>=SWAP; useRig(swapped?"flight":"mascot"); if(swapped){ RIG.flight.dressing.set(changing?dressAt(suitT):1); RIG.flight.dressing.thrust(suitT,span(suitT,8,8.4)*(1-span(suitT,9.6,10.6))*0.9); }
     // the waiting uniform comes down to meet her
     const fly=suited?span(suitT,0.3,SWAP):0; hanger.visible=!swapped; hanger.position.set((P.x-bust.position.x)*fly,0.12+fly*0.2,(P.z-bust.position.z)*fly); hanger.scale.setScalar(1-0.25*fly);
     const calm=reduced, rise=changing?span(suitT,0,1.1)*(1-span(suitT,9.3,10.4)):0;
@@ -1655,7 +1758,7 @@ function cabinView(u,flying,memory=null){
     if(changing&&!calm){ fox.updateMatrixWorld(true); const wide=eye.clone(), middle=aim.clone(); let near=0;
       for(const [at,look_at,from] of CLOSE){ const k=span(suitT,at-0.1,at+0.5); if(!k) continue;
         const target=look_at?look_at():middle; eye.lerp(look_at?target.clone().add(V(...from)):wide,k); aim.lerp(target,k); near+=((look_at?1:0)-near)*k; }
-      fov=58-16*near; }
+      fov=58-26*near; }
     cam.position.copy(eye); cam.lookAt(aim);
     const paw=caught&&!changing?wp(B.RightHand).addScaledVector(V(0,1,0),0.07):null;
     deck.update(P.t,{held:paw}); deck.setReady(caught); }
@@ -1737,7 +1840,7 @@ function walkStep(dt){
   if(turning){ const want=Math.atan2(P.x,P.z), d=Math.atan2(Math.sin(want-P.h),Math.cos(want-P.h)), k=Math.min(1,dt*3.5); P.h+=d*k; P.pitch+=(-0.12-P.pitch)*k; if(Math.abs(d)<0.02) turning=false; }
   else if(edge&&!auto) P.h-=edge*dt*0.8;
   cool=Math.max(0,cool-dt); if(waveT>=0){ waveT+=dt; if(waveT>=WAVE) waveT=-1; }
-  if(!P.y&&Math.hypot(P.x,P.z)<0.34) startCine();
+  if(!P.y&&Math.hypot(P.x,P.z)<0.34){ if(visit==="waiting") finishRoom("waiting"); else startCine(); }
 }
 let scratchT=-1, leap=null;
 const over=(s,x,z)=>Math.hypot(x-s.x,z-s.z)<s.r+0.05;
@@ -1795,7 +1898,9 @@ const SAY={
  uuh:{len:1.2,f0:[[0,620],[0.4,560],[1,300]],F1:[[0,520],[1,420]],F2:[[0,1300],[1,900]],on:0.04,off:0.8,breath:0.3,vol:0.16},
  nng:{len:0.55,f0:[[0,500],[0.2,560],[0.4,470]],F1:[[0,320],[1,300]],F2:[[0,1600],[1,1400]],on:0.02,off:0.35,breath:0.25,vol:0.13},
 };
-function voice(c,kind="hai"){
+const sung={};
+function voice(c,kind="hai"){ return sung[kind+c.sampleRate]??=sing(c,kind); }
+function sing(c,kind){
   const V_=SAY[kind], sr=c.sampleRate, len=V_.len, buf=c.createBuffer(1,Math.ceil(sr*len),sr), d=buf.getChannelData(0);
   const curve=(pts,t)=>{let i=1; while(i<pts.length-1&&t>pts[i][0]) i++; const [a,x]=pts[i-1],[b,y]=pts[i]; return x+(y-x)*ease((t-a)/(b-a));};
   let ph=0, amp=[], hiss=0;
@@ -1837,10 +1942,14 @@ const SFX={
 function sfx(name){ if(ac&&soundOn) SFX[name](ac,master,ac.currentTime+0.01); }
 window.sfxPeak=async(name)=>{ const c=new OfflineAudioContext(1,32000*8,32000); SFX[name](c,c.destination,0); const d=(await c.startRendering()).getChannelData(0); let m=0; for(const v of d) m=Math.max(m,Math.abs(v)); return +m.toFixed(2); };
 let yayTimer=0;
-function yay(on){ clearTimeout(yayTimer); const y=$("#yay"); y.hidden=true; if(!on) return; y.textContent=on===true?"HIIIIIIIIIIII!":on; y.dataset.voice=on===L.won?"won":""; void y.offsetWidth; y.hidden=false; yayTimer=setTimeout(()=>y.hidden=true,1300); }
+function yay(on,ms=1300){ clearTimeout(yayTimer); const y=$("#yay"); y.hidden=true; if(!on) return; y.textContent=on===true?"HIIIIIIIIIIII!":on; y.dataset.voice=on===L.won?"won":""; void y.offsetWidth; y.hidden=false; yayTimer=setTimeout(()=>y.hidden=true,ms); }
 const clips_={};
 function clip(name,gain=1){ const b=clips_[name]; if(!ac||!soundOn||!b) return; const s=ac.createBufferSource(), g=ac.createGain(); s.buffer=b; g.gain.value=gain; s.connect(g).connect(master); s.start(); }
 const events=[];
+// a voice reads the lines of the passage, in English, as they appear
+const NARRATION=[2.5,...[10,19.5,24.5,31,38.5].map((x)=>DREAM.ride+x)];
+const narrating=()=>mode==="cine"&&NARRATION.some((x)=>now-WEND-GATE>x-0.2&&now-WEND-GATE<x+4.6);
+NARRATION.forEach((x,i)=>events.push([WEND+GATE+x+0.15,()=>clip("say"+i,1.25)]));
 events.push([WAKE+0.8,()=>sfx("box")]);
 const speak=(t,kind,text)=>events.push([t,()=>{ sfx(kind); if(text) yay(text); }]);
 speak(4.6,"nng","nngh..."); speak(9.1,"heh","hã?!"); speak(14.7,"uuh"); speak(WAKE+8.7,"heh","hã?");
@@ -1901,12 +2010,40 @@ function playScore(){ stopScore(); if(!ac||!score) return; scoreSrc=ac.createBuf
 events.push([SCORE_AT,playScore]); events.sort((a,b)=>a[0]-b[0]);
 window.score=async()=>{const b=await renderScore(), d=b.getChannelData(0); return Array.from({length:15},(_,i)=>{let m=0;for(let j=i*32000;j<(i+1)*32000;j++) m=Math.max(m,Math.abs(d[j]));return +m.toFixed(2);});};
 
+// ---------- the soundtrack ----------
+let music=null;
+const cueAt=(piece,more)=>({piece,...more});
+function cueFor(){
+  if(mode==="title") return null;
+  if(mode==="explore") return cueAt("gymnopedie",{volume:0.7});
+  if(mode==="cabin") return cueAt("prelude",{volume:0.9});
+  if(mode==="tess") return cueAt("prelude",{shift:-5,volume:0.8});
+  if(mode==="ending") return cueAt("gymnopedie",{volume:0.8});
+  if(mode==="feel"||mode==="feelEnd") return cueAt("clair",{volume:0.75});
+  if(mode==="film"||mode==="filmEnd") return cueAt(P.t<FILM.read?"clair":"arabesque");
+  if(mode==="hop"||mode==="wait"||mode==="board") return cueAt("gymnopedie",{shift:-3,volume:0.8});
+  if(mode!=="cine"&&mode!=="end") return null;
+  if(now<WEND){ if(now>=WAKE) return cueAt("gymnopedie",{shift:-3,volume:0.6}); return now<SCORE_AT?cueAt("gymnopedie",{volume:0.45}):null; } // the faint has its own cue
+  const u=now-WEND;
+  if(stay.play>=0) return cueAt("arabesque");
+  if(u<FLY) return null; // only the countdown
+  if(u<CABIN) return cueAt("arabesque",{volume:0.75});
+  if(u<LEAVE) return cueAt("clair");
+  if(u<GATE) return cueAt("gymnopedie",{volume:u>DOT?0.6:0.9});
+  if(u<WRITE) return cueAt("prelude",{shift:-12,volume:narrating()?0.4:0.8});
+  return cueAt("clair",{volume:0.8});
+}
+function score_(){ if(!music) return; music.duck(narrating()); music.play(soundOn?cueFor():null); }
+
 // ---------- loop and controls ----------
 let paused=false,last=0;
-function tick(ts){ const dt=Math.min(0.1,(ts-last)/1000||0); last=ts; requestAnimationFrame(tick);
-  if(!ready||paused||mode==="end"||mode==="wait"||mode==="filmEnd") return;
+function tick(ts){ const dt=Math.min(0.1,(ts-last)/1000||0); last=ts; requestAnimationFrame(tick); advance(dt); }
+window.run=(seconds,dt=0.1)=>{ for(let t=0;t<seconds;t+=dt) advance(dt); };
+function advance(dt){
+  if(ready&&!paused) score_();
+  if(!ready||paused||mode==="end"||mode==="wait"||mode==="filmEnd"||mode==="ending") return;
   clock+=dt; const k=Math.min(1,dt*5); view.x+=(view.tx-view.x)*k; view.y+=(view.ty-view.y)*k;
-  soundscape(dt);
+  soundscape(dt); pilotStep(dt);
   if(mode==="title"){ draw(); return; }
   if(mode==="hop"){ hopStep(dt); if(mode==="hop") renderHop(); return; }
   if(mode==="board"){ boardStep(dt); return; }
@@ -1916,18 +2053,22 @@ function tick(ts){ const dt=Math.min(0.1,(ts-last)/1000||0); last=ts; requestAni
   if(mode==="cabin"){ if(cabinStep(dt)) renderCabin(); return; }
   if(mode==="explore"){ walkStep(dt); if(mode==="explore") renderExplore(); return; }
   if(stay.play>=0){ const s=play.state; stay.play+=dt; if((s.t>=PLAY&&s.idle>=5)||s.t>=75) play.thank(); play.step(dt); playSounds(); if(s.done) onward(); else renderCine(Math.min(now,CINE)); return; }
-  if(fainted()&&look.id!==null){ renderCine(now); return; }
   const before=now; now+=dt;
   if(stay.orbit&&now-WEND>stay.holdAt){ stay.linger+=dt; now=Math.max(before,WEND+stay.holdAt); } // she stays until asked to go on
   if(!stay.played&&before<WEND+PLAY_AT&&now>=WEND+PLAY_AT){ now=WEND+PLAY_AT; Object.assign(stay,{play:0,inside:false}); play.reset(); }
+  if(visit==="empty"&&now>=WEND+WRITE){ finishRoom("empty"); return; }
   if(before<WEND&&now>=WEND){ now=WEND; yay(false); startHop(); return; } while(fired<events.length&&events[fired][0]<=now) events[fired++][1]();
   renderCine(Math.min(now,CINE)); $("#bar").style.width=(100*Math.min(now,CINE)/CINE)+"%";
   if(now>=CINE){mode="end";setPlay("replay"); $("#nextbtn").textContent=L.next+" ▶"; $("#nextbtn").hidden=false;}
 }
 requestAnimationFrame(tick);
-function reset(){ $("main").classList.remove("launch"); leaveLaunch(); blush(0); bust.visible=true; $("#jumpbtn").style.visibility=""; $("#tries").hidden=true; falls=0; auto=false; useRig("mascot"); suited=false; suitT=-1; said.hi=false; said.hmm=false; level.visible=false; lpad.group.visible=false; rocket.visible=false; leap=null; scratchT=-1; P.face=0; yay(false); waveT=-1; cool=0; edge=0; turning=false; last_=null; say(); stopScore(); Object.assign(P,{x:START.x,z:START.z,h:0,pitch:-0.12,phase:0,gait:0,intro:0,third:false}); $("#view").textContent=L.third; auto=false; leg=0; now=0; fired=0; paused=false; pend.x=pend.y=0; P.y=P.vy=0; $("#nextbtn").hidden=true; $("#count").hidden=true; mode="explore"; $("main").dataset.mode="explore"; $("#bar").style.width="0"; setPlay("pause"); }
-function audio(){ if(!ac){ac=new AudioContext();master=ac.createGain();master.gain.value=soundOn?1:0;master.connect(ac.destination); makeBeds(); renderScore().then((b)=>score=b); for(const [k,d] of Object.entries(SAMPLES)) ac.decodeAudioData(d.slice().buffer).then((b)=>clips_[k]=b).catch(()=>{});} ac.resume(); }
+function reset(){ visit=visit==="waiting"?"waiting":null; $("main").classList.remove("launch"); leaveLaunch(); blush(0); bust.visible=true; $("#jumpbtn").style.visibility=""; $("#tries").hidden=true; falls=0; auto=false; useRig("mascot"); suited=false; suitT=-1; said.hi=false; said.hmm=false; level.visible=false; lpad.group.visible=false; rocket.visible=false; leap=null; scratchT=-1; P.face=0; yay(false); waveT=-1; cool=0; edge=0; turning=false; last_=null; say(); stopScore(); Object.assign(P,{x:START.x,z:START.z,h:0,pitch:-0.12,phase:0,gait:0,intro:0,third:false}); $("#view").textContent=L.third; auto=false; leg=0; now=0; fired=0; paused=false; pend.x=pend.y=0; P.y=P.vy=0; $("#nextbtn").hidden=true; $("#count").hidden=true; mode="explore"; $("main").dataset.mode="explore"; $("#bar").style.width="0"; setPlay("pause"); }
+function audio(){ if(!ac){ac=new AudioContext();master=ac.createGain();master.gain.value=soundOn?1:0;master.connect(ac.destination); music=createScore(ac,master); ["hai","hum","uuh","heh","nng","hmm"].forEach((k,i)=>setTimeout(()=>voice(ac,k),400+i*220)); makeBeds(); renderScore().then((b)=>score=b); for(const [k,d] of Object.entries(SAMPLES)) ac.decodeAudioData(d.slice().buffer).then((b)=>clips_[k]=b).catch(()=>{});} ac.resume(); }
 $("#play").onclick=()=>{ audio();
+  if(mode==="ending") return;
+  if(mode==="title"&&location.hash==="#damasio"){ paused=false; enterRoom("feeling",true); return; }
+  if(mode==="title"&&location.hash==="#rooms"){ paused=false; startTess(); return; }
+  if(mode==="title"||mode==="end"||mode==="filmEnd") visit=null;
   if(mode==="feelEnd") startFeel(); else if(mode==="title"||mode==="end"||mode==="filmEnd") reset(); else { paused=!paused; setPlay(paused?"resume":"pause"); paused?ac.suspend():ac.resume(); } };
 $("#go").onclick=()=>{ auto=true; leg=0; leap=null; if(mode==="explore") route=plan(); paused=false; ac&&ac.resume(); setPlay("pause"); };
 $("#view").onclick=()=>{ if(mode==="hop"){ P.first=!P.first; $("#view").textContent=P.first?L.third:L.first; return; } P.third=!P.third; $("#view").textContent=P.third?L.first:L.third; };
@@ -1938,7 +2079,7 @@ $("#films").onclick=()=>{ if(!ready) return; audio(); paused=false; startTess();
 $("#nextbtn").onclick=()=>{ ac&&ac.resume(); if(mode==="end"||mode==="feelEnd") startTess(); else if(mode==="filmEnd"){ $("#nextbtn").hidden=true; paused=false; enterRoom("empty"); } else if(mode==="wait") startHop(); };
 document.querySelectorAll("footer button").forEach((b)=>b.addEventListener("pointerup",()=>b.blur()));
 const KEYS={ArrowUp:"up",KeyW:"up",ArrowDown:"down",KeyS:"down",ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right"};
-addEventListener("keydown",(e)=>{ if(e.code==="Space"&&(mode==="explore"||mode==="hop")){ e.preventDefault(); if(!e.repeat) jump(); return; } const k=KEYS[e.code]; if(k&&playing()){e.preventDefault();keys.add(k);auto=false;leap=null;}});
+addEventListener("keydown",(e)=>{ if(e.code==="Space"&&(mode==="explore"||mode==="hop")){ e.preventDefault(); if(!e.repeat) jump(); return; } const k=KEYS[e.code]; if(k&&(playing()||piloting()||mode==="tess")){e.preventDefault();keys.add(k);auto=false;leap=null;}});
 addEventListener("keyup",(e)=>{ if(e.code==="Space"&&(mode==="explore"||mode==="hop")) e.preventDefault(); keys.delete(KEYS[e.code]); }); addEventListener("blur",()=>keys.clear());
 const stick={id:null,x:0,y:0,f:0,s:0};
 // inspecting the scenery: there is a time and place for everything
@@ -1991,7 +2132,7 @@ const flying=()=>$("main").classList.contains("launch");
 // inside the ship a mouse only has to move; elsewhere, and on touch, it is a drag
 const turnView=(dx,dy)=>{ swing(dx,dy); if(paused||mode==="filmEnd"||mode==="end") draw(); };
 const playing_=()=>stay.play>=0||(mode==="film"&&P.t>=FILM.read);
-const viewable=()=>!playing_()&&(flying()||aboardShip()||fainted())||(mode==="tess"&&tessPick===null)||mode==="feel"||mode==="feelEnd";
+const viewable=()=>!playing_()&&(flying()||aboardShip()||fainted())||(mode==="tess"&&tessIn<0)||mode==="feel"||mode==="feelEnd";
 vp.addEventListener("pointerdown",(e)=>{ if(viewable()&&e.target.tagName!=="BUTTON"){ look.id=e.pointerId; look.x=e.clientX; look.y=e.clientY; vp.setPointerCapture(e.pointerId); } });
 vp.addEventListener("pointermove",(e)=>{ if(!viewable()) return; if(document.pointerLockElement===vp) turnView(e.movementX,e.movementY); else if(look.id===e.pointerId){ turnView(e.clientX-look.x,e.clientY-look.y); look.x=e.clientX; look.y=e.clientY; } else if(e.pointerType==="mouse"&&!e.buttons&&e.target.tagName!=="BUTTON"&&aboardShip()) turnView(clamp(e.movementX,-40,40),clamp(e.movementY,-40,40)); });
 for(const n of ["pointerup","pointercancel"]) vp.addEventListener(n,(e)=>{ if(look.id===e.pointerId) look.id=null; });
@@ -2012,12 +2153,15 @@ vp.addEventListener("pointerdown",(e)=>{ if(!playing_()||paused||e.target.tagNam
 vp.addEventListener("pointermove",(e)=>{ if(!pull||pull.id!==e.pointerId||!playing_()) return; pull.on||=Math.hypot(e.clientX-pull.x,e.clientY-pull.y)>=8; if(pull.on) ballAt(e); });
 for(const n of ["pointerup","pointercancel"]) vp.addEventListener(n,(e)=>{ if(pull?.id===e.pointerId){ if(pull.on) play.release(); pull=null; } });
 [...$("#tricks").children].forEach((b,i)=>b.addEventListener("click",()=>nudge(TRICK_NAMES[i])));
+for(const b of $("#pad").children){ const way=b.dataset.steer;
+  b.addEventListener("pointerdown",(e)=>{ e.preventDefault(); e.stopPropagation(); try{ b.setPointerCapture(e.pointerId); }catch{} keys.add(way); });
+  for(const n of ["pointerup","pointercancel","lostpointercapture"]) b.addEventListener(n,()=>keys.delete(way)); }
 // a click (not a drag) turns the orbit view inside out, or nudges her while she plays
 let tapAt=null;
 vp.addEventListener("pointerdown",(e)=>{ tapAt=e.button===0&&e.target.tagName!=="BUTTON"?[e.clientX,e.clientY]:null; });
-vp.addEventListener("pointerup",(e)=>{ const a=tapAt; tapAt=null; if(!a||mode!=="cine"||Math.hypot(e.clientX-a[0],e.clientY-a[1])>=8) return; if(stay.play>=0) nudge(); else peek(); });
+vp.addEventListener("pointerup",(e)=>{ const a=tapAt; tapAt=null; if(a&&mode==="tess"&&Math.hypot(e.clientX-a[0],e.clientY-a[1])<8){ knock(e); return; } if(!a||mode!=="cine"||Math.hypot(e.clientX-a[0],e.clientY-a[1])>=8) return; if(stay.play>=0) nudge(); else if(piloting()) nextPlane(); else peek(); });
 $("#peek").addEventListener("click",()=>{ if(stay.play<0) peek(); }); $("#onward").addEventListener("click",onward);
-addEventListener("keydown",(e)=>{ const d={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,-24],ArrowDown:[0,24]}[e.code]; if(d&&viewable()){ e.preventDefault(); turnView(...d); } });
+addEventListener("keydown",(e)=>{ const d={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,-24],ArrowDown:[0,24]}[e.code]; if(d&&viewable()&&!piloting()&&mode!=="tess"){ e.preventDefault(); turnView(...d); } });
 $("#relaunch").addEventListener("click",()=>{ audio(); paused=false; setPlay("pause"); look.yaw=look.pitch=0; startLaunch(); });
 $("#autocam").addEventListener("click",()=>{ look.yaw=look.pitch=0; if(paused||mode==="filmEnd"||mode==="end") draw(); });
 vp.addEventListener("pointerleave",()=>{edge=0;last_=null;});
@@ -2030,7 +2174,7 @@ document.onvisibilitychange=()=>{ if(document.hidden&&mode!=="title"&&mode!=="en
 window.seek=(t)=>{mode="cine";$("#nextbtn").hidden=true;now=t;from={x:0,z:0.2,h:0};$("main").dataset.mode="cine";draw();};
 window.explore=(o)=>{mode="explore";Object.assign(P,{intro:1},o);$("main").dataset.mode="explore";draw();};
 window.hop=(o)=>{startHop(); if(o) Object.assign(P,o); if(o&&o.at!==undefined){const k=surfaces[o.at]; Object.assign(P,{x:k.x,z:k.z,y:k.y,floor:k.y,on:k});} draw();};
-window.cabinTest=(o)=>{enterCabin(); if(o) Object.assign(P,o); if(o&&o.suited){suited=true; suitT=o.suitT??9; P.face=P.h+pi+(o.turn||0); caught=!!o.caught;} draw();};
+window.cabinTest=(o)=>{enterCabin(); if(o) Object.assign(P,o); if(o&&o.suited){suited=true; suitT=o.suitT??9; P.face=P.h+pi+(o.turn||0); caught=!!o.caught;} if(o&&o.hold) paused=true; draw();};
 window.playTest=(t,thanksAt,live)=>{startLaunch(); now=WEND+PLAY_AT; while(fired<events.length&&events[fired][0]<=now) fired++; play.seek(t,thanksAt); stay.play=t; paused=!live; draw();};
 window.orbitTest=(u)=>{window.launchSeek(u); stay.inside=true; draw();};
 window.launchSeek=(u)=>{startLaunch(); now=WEND+u; while(fired<events.length&&events[fired][0]<=now) fired++; draw();};
