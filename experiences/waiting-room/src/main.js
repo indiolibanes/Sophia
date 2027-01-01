@@ -428,7 +428,7 @@ const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const END=30;
 let lang="en"; try{ lang=localStorage.getItem("sophia-lang")||(navigator.language||"en").slice(0,2); }catch{} if(!TEXT[lang]) lang="en";
 let L=TEXT[lang], playKey="loading";
-function setPlay(k){ playKey=k; $("#play").textContent=L[k]; }
+function setPlay(k){ playKey=k; const el=$("#play"); el.textContent=L[k]; el.dataset.icon=k==="pause"?"pause":k==="replay"?"replay":"play"; }
 scene.add(cam); light(0.5);
 
 // queue panel as a texture, so it folds together with the room
@@ -549,6 +549,7 @@ const paperMat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{map:{value:rt.t
 let pieces=[], sheetGeo, sheet, group_;
 function buildSheet(aspect){
   if(sheet) voidScene.remove(sheet);
+  if(sheetGeo) sheetGeo.dispose();
   seed=31; pieces=[];
   const nx=aspect>1?8:4, ny=aspect>1?5:8, grid=[];
   for(let j=0;j<=ny;j++){grid.push([]);for(let i=0;i<=nx;i++){const jx=i&&i<nx?(rnd()-.5)*.6:0, jy=j&&j<ny?(rnd()-.5)*.6:0;grid[j].push([(i+jx)/nx,(j+jy)/ny]);}}
@@ -658,7 +659,7 @@ function face(w){ const shut=clamp(((w.Blink_Both||0)-0.2)/0.6); w={...w,Blink_B
 const loader=new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const parse=(data)=>new Promise((ok,no)=>loader.parse(data.buffer,"",ok,no));
 loader.parse(foxData.buffer,"",async (g)=>{
-  g.scene.traverse((o)=>{ if(o.isMesh){o.frustumCulled=false;o.castShadow=true; if(o.morphTargetDictionary) faces.push(o); for(const m of [].concat(o.material)) for(const m of [].concat(o.material)) if(/TailConstellation/i.test(m.name)) tailGlow.set(m,m.emissiveIntensity);} if(o.isBone){B[o.name.replace(/^mixamorig:?/,"")]=o; rest.set(o,o.quaternion.clone());} });
+  g.scene.traverse((o)=>{ if(o.isMesh){o.frustumCulled=false;o.castShadow=true; if(o.morphTargetDictionary) faces.push(o); for(const m of [].concat(o.material)) if(/TailConstellation/i.test(m.name)) tailGlow.set(m,m.emissiveIntensity);} if(o.isBone){B[o.name.replace(/^mixamorig:?/,"")]=o; rest.set(o,o.quaternion.clone());} });
   g.scene.scale.setScalar(K); fox.add(g.scene); fox.updateMatrixWorld(true);
   const box3=new T.Box3().setFromObject(fox,true); g.scene.position.y=-box3.min.y;
   fox.updateMatrixWorld(true); const hips=wp(B.Hips); g.scene.position.x-=hips.x; g.scene.position.z-=hips.z; // the file is not centred
@@ -892,7 +893,7 @@ function renderExplore(){
   const back=0;
   pose({x:at.x+Math.sin(P.h)*back,z:at.z+Math.cos(P.h)*back,h:(standing||!P.third?P.h:P.face)+turned,phase:standing?step0*9:P.phase,gait:standing?Math.sin(pi*step0)*0.7:P.gait,sit:standing?1-up:0,time:clock,wave:w,lift:P.y,mood:{Smile:w}});
   const fwdx=-Math.sin(P.h), fwdz=-Math.cos(P.h);
-  if(standing){ const a=-0.5+view.x*0.75; shot(at.x+Math.sin(a)*1.7,1.15-view.y*0.45,at.z-Math.cos(a)*1.7, at.x,0.74,at.z-0.05, 46); }
+  if(standing){ const a=-0.5+view.x*0.75, dist=cam.aspect<1?2.35:1.95; shot(at.x+Math.sin(a)*dist,1.22-view.y*0.42,at.z-Math.cos(a)*dist, at.x,cam.aspect<1?0.62:0.78,at.z-0.05, cam.aspect<1?50:52); }
   else if(P.third) shot(P.x-fwdx*1.45,clamp(1.55-(P.pitch+0.12)*1.3,0.55,2.7)+P.y*0.5,P.z-fwdz*1.45, P.x+fwdx*0.5,0.75+P.y*0.5,P.z+fwdz*0.5, 55);
   else { const step=reduced?0:Math.sin(P.phase)*P.gait; firstPerson(P.x,P.z,P.h,P.pitch,Math.abs(step)*0.025+P.y,0,step);
     paws.forEach((g)=>g.position.y+=clamp(P.vy*0.016,-0.035,0.035));
@@ -906,8 +907,9 @@ function renderExplore(){
       const at=V(halfW*0.6,-halfH*0.9,-0.47), pos=at.sub(elbow.applyQuaternion(q));
       g.position.lerp(pos,w); g.quaternion.slerp(q,w); g.userData.hand.rotation.z=Math.sin(beat-0.9)*0.22*w; } }
   output(); clearMem();
-  overlay(standing?L.stands:L.lead); $("#hint").textContent=L.hint;
-  $("#hint").hidden=standing;
+  overlay(standing?L.stands:L.lead);
+  const hintEl=$("#hint"); if(hintEl.textContent!==L.hint) hintEl.textContent=L.hint;
+  hintEl.hidden=standing;
 }
 
 function renderCine(t){
@@ -1099,7 +1101,7 @@ function renderHop(){
   showTries();
   stage(true); useRig("mascot"); voidScene.add(rocket,lpad.group); rocket.scale.setScalar(1); rocket.rotation.set(0,0,0); level.visible=true; lpad.group.visible=true; rocket.visible=true; rocket.position.set(PAD.x,BASE,PAD.z); hatch.visible=true; engines(false,P.t);
   $("#black").style.opacity=1-span(P.t,0,0.8); $("#nextbtn").hidden=true; $("#count").hidden=true; ring.visible=false; body.visible=false;
-  surreal(P.t); lpad.update(P.t,0,0,0,true); blinkTail(0,0);
+  if(paused||P.t===0) surreal(P.t); lpad.update(P.t,0,0,0,true); blinkTail(0,0);
   const scratching=scratchT<0?0:span(scratchT,0,0.35)*(1-span(scratchT,1.9,2.3));
   pose({x:P.x,z:P.z,h:P.face,phase:P.phase,gait:P.y-P.floor>0.03?0:P.gait,lift:P.y-((P.on&&P.on.dip)||0),time:P.t,scratch:scratching,mood:{Curious:scratching,Surprised:0.3*scratching}});
   const fx=-Math.sin(P.h), fz=-Math.cos(P.h);
@@ -1314,11 +1316,12 @@ function renderLaunch(u){
 // Five endings open the last door.
 let tessT=0, tessGoal=null, tessHover=null, tessIn=-1, tessDoor=0, tessNote=-9, visit=null;
 const ENDS=ROOMS.slice(0,5), LETTERS={waiting:"A",orbit:"B",deck:"C",empty:"D",feeling:"E",last:"Z"};
-let endings=new Set(); try{ endings=new Set(JSON.parse(localStorage.getItem("sophia-endings")||"[]")); }catch{}
+let endings=new Set(); try{ const saved=JSON.parse(localStorage.getItem("sophia-endings")||"[]"); if(Array.isArray(saved)) endings=new Set(saved.filter((k)=>typeof k==="string")); }catch{}
 const collected=()=>ENDS.filter((id)=>endings.has(id)).length;
 const opens=(i)=>ROOMS[i]==="piano"?false:ROOMS[i]==="last"?collected()===ENDS.length:true;
 const doorBox=$("#doors");
 const doorButtons=ROOMS.map((id,i)=>{ const b=document.createElement("button"); b.type="button"; b.dataset.room=id; doorBox.append(b);
+  b.addEventListener("pointerdown",(e)=>e.stopPropagation());
   b.addEventListener("click",()=>pickRoom(i)); for(const on of ["pointerenter","focus"]) b.addEventListener(on,()=>{ tessHover=i; if(paused) draw(); });
   for(const off of ["pointerleave","blur"]) b.addEventListener(off,()=>{ tessHover=null; if(paused) draw(); }); return b; });
 function startTess(back=null){ $("main").classList.remove("launch"); leaveLaunch(); look.yaw=look.pitch=0; document.exitPointerLock?.(); mode="tess"; visit=null; tessGoal=tessHover=null; tessIn=-1; paused=false; keys.clear(); leap=null; auto=false; yay(false); say(); stopScore(); blush(0);
@@ -1366,7 +1369,7 @@ function tessStep(dt){
 function renderTess(){
   const whole=tessIn>=0&&ROOMS[tessDoor]==="last"?span(tessT,tessIn,tessIn+4.5):0;
   stage(5); const her=tess.update(tessT,cam,reduced,look,tessGoal,tessHover,{open:opens,whole});
-  cam.fov=cam.aspect<0.95?58:52; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  cam.fov=cam.aspect<0.95?Math.min(82,360/pi*Math.atan(Math.tan(52*pi/360)*Math.min(1.8,0.95/cam.aspect))):52; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   useRig("flight"); magic.update(-1,0,0); fox.visible=ready&&her.visible;
   if(fox.visible){ const move=clamp(her.speed/3);
     // weightless: the arms float out, the knees fold unevenly and the whole body turns over slowly
@@ -1390,15 +1393,16 @@ function renderTess(){
   r.render(tess.scene,cam);
   // each name sits under its door, or waits at the edge of the screen pointing to it
   const open=tessT>=TESS.choose&&tessIn<0&&mode==="tess"; doorBox.hidden=!open;
-  if(open){ const c=r.domElement, v=V(), taken=[];
-    tess.doors.forEach((d,i)=>{ const b=doorButtons[i], id=ROOMS[i]; b.hidden=!d.group.visible; if(b.hidden) return;
+  if(open){ const c=r.domElement, v=V(), taken=[], bottomPad=72;
+    tess.doors.forEach((d,i)=>{ const b=doorButtons[i], id=ROOMS[i], isOpen=opens(i); b.hidden=!d.group.visible; if(b.hidden) return;
+      if(isOpen) b.removeAttribute("aria-disabled"); else b.setAttribute("aria-disabled","true");
       v.set(0,-0.78,0); d.group.localToWorld(v); const behind=v.clone().applyMatrix4(cam.matrixWorldInverse).z>0; v.project(cam);
       let x=(v.x+1)/2*c.clientWidth, y=(1-v.y)/2*c.clientHeight;
-      if(behind){ x=c.clientWidth-x; y=c.clientHeight*0.82; }
-      const label=(opens(i)?"":"🔒 ")+L.rooms[i]+(endings.has(id)?" · "+LETTERS[id]+" ✓":""); if(b.textContent!==label) b.textContent=label;
-      const half=b.offsetWidth/2+6, cx=clamp(x,half,c.clientWidth-half), off=behind||x!==cx||y<50||y>c.clientHeight-50;
-      let cy=clamp(y,56,c.clientHeight-46);
-      for(const [px,py,pw] of taken) if(Math.abs(cy-py)<38&&Math.abs(cx-px)<pw+half) cy=py+40>c.clientHeight-46?py-40:py+40;
+      if(behind){ x=c.clientWidth-x; y=c.clientHeight-bottomPad; }
+      const label=(isOpen?"":"🔒 ")+L.rooms[i]+(endings.has(id)?" · "+LETTERS[id]+" ✓":""); if(b.textContent!==label) b.textContent=label;
+      const half=b.offsetWidth/2+6, cx=clamp(x,half,Math.max(half,c.clientWidth-half)), off=behind||x!==cx||y<56||y>c.clientHeight-bottomPad;
+      let cy=clamp(y,56,Math.max(56,c.clientHeight-bottomPad));
+      for(const [px,py,pw] of taken) if(Math.abs(cy-py)<42&&Math.abs(cx-px)<pw+half) cy=py+44>c.clientHeight-bottomPad?Math.max(56,py-44):py+44;
       taken.push([cx,cy,half]);
       b.classList.toggle("far",off); b.style.left=(c.offsetLeft+cx)+"px"; b.style.top=(c.offsetTop+cy)+"px"; }); }
   $("main").classList.toggle("pilot",open);
@@ -1424,7 +1428,7 @@ function startFeel(){ $("main").classList.remove("launch"); leaveLaunch(); look.
   $("main").dataset.mode="feel"; $("#nextbtn").hidden=true; $("#count").hidden=true; $("#tries").hidden=true; $("#note").hidden=true; $("#bar").style.width="0"; setPlay("pause"); renderFeel(); }
 function feelStep(dt){
   const before=feelT; feelT+=dt; const cue=(t,name)=>before<t&&feelT>=t&&sfx(name);
-  if(Math.floor(beats(feelT))>Math.floor(beats(before))){ noise(.09,72,5,.55); setTimeout(()=>noise(.08,60,5,.35),190); }
+  if(Math.floor(beats(feelT))>Math.floor(beats(before))){ noise(.09,72,5,.55); setTimeout(()=>{ if(mode==="feel"&&!paused) noise(.08,60,5,.35); },190); }
   cue(0.4,"hum"); cue(FEEL.emotion+1.6,"uuh"); cue(FEEL.emotion+4.4,"paper"); cue(FEEL.feeling+2.4,"ting");
   for(let i=0;i<6;i++) cue(FEEL.memory+0.6+i*0.5,"ting");
   cue(FEEL.choose+0.4,"box"); cue(FEEL.choose+4,"hi"); cue(FEEL.whole+0.5,"hum");
@@ -1453,7 +1457,7 @@ function renderFeel(){
   [[0.6,3.4],[FEEL.body+0.6,FEEL.emotion-0.4],[FEEL.emotion+0.6,FEEL.feeling-0.4],[FEEL.feeling+0.6,FEEL.memory-0.4],[FEEL.memory+0.6,FEEL.choose-0.4],[FEEL.choose+0.6,FEEL.whole-0.4],[FEEL.whole+0.6,FEEL.end+1]].forEach(([x0,x1],i)=>{ const v=line(t,x0,x1); if(v){cap=L.feel[i];a=v;} });
   overlay(cap,0,0,false,a); $("#hint").hidden=true;
 }
-vp.addEventListener("pointerup",()=>{ if(mode==="feel"&&!paused){ poked=clock; noise(.1,90,5,.5); } });
+vp.addEventListener("pointerup",(e)=>{ if(mode==="feel"&&!paused&&tapAt&&Math.hypot(e.clientX-tapAt[0],e.clientY-tapAt[1])<8){ poked=clock; noise(.1,90,5,.5); } });
 window.feelTest=(t)=>{ startFeel(); feelT=t; paused=true; renderFeel(); };
 // after the dot: the ring, the passage of hexagrams and the empty room
 function renderDream(d){
@@ -2074,18 +2078,20 @@ function advance(dt){
   if(now>=CINE){mode="end";setPlay("replay"); $("#nextbtn").textContent=L.next+" ▶"; $("#nextbtn").hidden=false;}
 }
 requestAnimationFrame(tick);
-function reset(){ visit=visit==="waiting"?"waiting":null; $("main").classList.remove("launch"); leaveLaunch(); blush(0); bust.visible=true; $("#jumpbtn").style.visibility=""; $("#tries").hidden=true; falls=0; auto=false; useRig("mascot"); suited=false; suitT=-1; said.hi=false; said.hmm=false; level.visible=false; lpad.group.visible=false; rocket.visible=false; leap=null; scratchT=-1; P.face=0; yay(false); waveT=-1; cool=0; edge=0; turning=false; last_=null; say(); stopScore(); Object.assign(P,{x:START.x,z:START.z,h:0,pitch:-0.12,phase:0,gait:0,intro:0,third:false}); $("#view").textContent=L.third; auto=false; leg=0; now=0; fired=0; paused=false; pend.x=pend.y=0; P.y=P.vy=0; $("#nextbtn").hidden=true; $("#count").hidden=true; mode="explore"; $("main").dataset.mode="explore"; $("#bar").style.width="0"; setPlay("pause"); }
+function reset(){ visit=visit==="waiting"?"waiting":null; $("main").classList.remove("launch"); leaveLaunch(); blush(0); bust.visible=true; $("#jumpbtn").style.visibility=""; $("#tries").hidden=true; falls=0; auto=false; useRig("mascot"); suited=false; suitT=-1; said.hi=false; said.hmm=false; level.visible=false; lpad.group.visible=false; rocket.visible=false; leap=null; scratchT=-1; P.face=0; yay(false); waveT=-1; cool=0; edge=0; turning=false; last_=null; say(); stopScore(); Object.assign(P,{x:START.x,z:START.z,h:0,pitch:-0.12,phase:0,gait:0,intro:0,third:false}); $("#view").textContent=L.third; leg=0; now=0; fired=0; paused=false; pend.x=pend.y=0; P.y=P.vy=0; $("#nextbtn").hidden=true; $("#count").hidden=true; mode="explore"; $("main").dataset.mode="explore"; $("#bar").style.width="0"; setPlay("pause"); }
 function audio(){ if(!ac){ac=new AudioContext();master=ac.createGain();master.gain.value=soundOn?1:0;master.connect(ac.destination); music=createScore(ac,master); ["hai","hum","uuh","heh","nng","hmm"].forEach((k,i)=>setTimeout(()=>voice(ac,k),400+i*220)); makeBeds(); renderScore().then((b)=>score=b); for(const [k,d] of Object.entries(SAMPLES)) ac.decodeAudioData(d.slice().buffer).then((b)=>clips_[k]=b).catch(()=>{});} ac.resume(); }
+$("#home").addEventListener("click",()=>{ document.exitPointerLock?.(); });
+function togglePause(){ paused=!paused; if(paused) document.exitPointerLock?.(); setPlay(paused?"resume":"pause"); if(ac) paused?ac.suspend():ac.resume(); }
 $("#play").onclick=()=>{ audio();
   if(mode==="ending") return;
   if(mode==="title"&&location.hash==="#damasio"){ paused=false; enterRoom("feeling",true); return; }
   if(mode==="title"&&location.hash==="#rooms"){ paused=false; startTess(); return; }
   if(mode==="title"||mode==="end"||mode==="filmEnd") visit=null;
-  if(mode==="feelEnd") startFeel(); else if(mode==="title"||mode==="end"||mode==="filmEnd") reset(); else { paused=!paused; setPlay(paused?"resume":"pause"); paused?ac.suspend():ac.resume(); } };
+  if(mode==="feelEnd") startFeel(); else if(mode==="title"||mode==="end"||mode==="filmEnd") reset(); else togglePause(); };
 $("#go").onclick=()=>{ auto=true; leg=0; leap=null; if(mode==="explore") route=plan(); paused=false; ac&&ac.resume(); setPlay("pause"); };
 $("#view").onclick=()=>{ if(mode==="hop"){ P.first=!P.first; $("#view").textContent=P.first?L.third:L.first; return; } P.third=!P.third; $("#view").textContent=P.third?L.first:L.third; };
 $("#sound").onclick=()=>{soundOn=!soundOn; if(master) master.gain.value=soundOn?1:0;$("#sound").textContent=soundOn?L.soundOn:L.soundOff;};
-function applyLang(){ L=TEXT[lang]; document.documentElement.lang=lang==="pt"?"pt-BR":lang; $("#lang").textContent=L.flag; setPlay(playKey); $("#go").textContent=L.go; $("#films").textContent=L.films; $("#autocam").textContent=L.autocam; $("#relaunch").textContent=L.relaunch; $("#view").textContent=P.third?L.first:L.third; $("#sound").textContent=soundOn?L.soundOn:L.soundOff; $("#hint").textContent=mode==="hop"?L.hopHint:L.hint; $("#touchhint").textContent=L.touch; $("#nextbtn").textContent=L.next+" ▶"; say(); }
+function applyLang(){ L=TEXT[lang]; document.documentElement.lang=lang==="pt"?"pt-BR":lang; $("#lang").textContent=L.flag; $("#lang").setAttribute("aria-label",lang==="pt"?"Idioma: PT":lang==="it"?"Lingua: IT":"Language: EN"); setPlay(playKey); $("#go").textContent=L.go; $("#films").textContent=L.films; $("#autocam").textContent=L.autocam; $("#relaunch").textContent=L.relaunch; $("#view").textContent=mode==="hop"?(P.first?L.third:L.first):(P.third?L.first:L.third); $("#sound").textContent=soundOn?L.soundOn:L.soundOff; $("#hint").textContent=mode==="hop"?L.hopHint:mode==="tess"?($("main").classList.contains("touch")||matchMedia("(pointer:coarse)").matches?L.roomsTouch:L.roomsHint):mode==="cabin"?L.hopHint.split(" · ").slice(0,2).join(" · "):L.hint; $("#touchhint").textContent=L.touch; $("#nextbtn").textContent=L.next+" ▶"; if(!$("#tries").hidden) $("#tries").textContent=L.tries+": "+falls; }
 $("#lang").onclick=()=>{ const all=Object.keys(TEXT); lang=all[(all.indexOf(lang)+1)%all.length]; try{localStorage.setItem("sophia-lang",lang);}catch{} applyLang(); if(ready) draw(); };
 $("#films").onclick=()=>{ if(!ready) return; audio(); paused=false; startTess(); };
 $("#nextbtn").onclick=()=>{ ac&&ac.resume(); if(mode==="end"||mode==="feelEnd") startTess(); else if(mode==="filmEnd"){ $("#nextbtn").hidden=true; paused=false; enterRoom("empty"); } else if(mode==="wait") startHop(); };
@@ -2122,7 +2128,7 @@ vp.addEventListener("pointerdown",(e)=>{ if(!playing()||e.button!==0||e.target.t
   if(e.pointerType==="mouse"){ if(!document.pointerLockElement){ try{ vp.requestPointerLock?.()?.catch?.(()=>{}); }catch{} } return; }
   try{ vp.setPointerCapture(e.pointerId); }catch{}
   const b=vp.getBoundingClientRect();
-  if(e.clientX-b.left<b.width*0.45&&stick.id===null){ Object.assign(stick,{id:e.pointerId,x:e.clientX,y:e.clientY,f:0,s:0}); const el=$("#stick"); el.style.left=(e.clientX-b.left)+"px"; el.style.top=(e.clientY-b.top)+"px"; el.classList.add("on"); }
+  if(e.clientX-b.left<b.width*0.45&&stick.id===null){ const sx=clamp(e.clientX-b.left,62,Math.max(62,b.width-62)), sy=clamp(e.clientY-b.top,62,Math.max(62,b.height-62)); Object.assign(stick,{id:e.pointerId,x:b.left+sx,y:b.top+sy,f:0,s:0}); const el=$("#stick"); el.style.left=sx+"px"; el.style.top=sy+"px"; el.classList.add("on"); }
   else looks.set(e.pointerId,[e.clientX,e.clientY]); });
 function lookBy(dx,dy,k){ pend.x+=dx*k; pend.y+=dy*k; turning=false; auto=false; leap=null; }
 document.addEventListener("pointerlockchange",()=>{ const on=document.pointerLockElement===vp; $("#dot").hidden=!on; last_=null; edge=0; });
@@ -2145,7 +2151,7 @@ const flying=()=>$("main").classList.contains("launch");
 const turnView=(dx,dy)=>{ swing(dx,dy); if(paused||mode==="filmEnd"||mode==="end") draw(); };
 const playing_=()=>stay.play>=0||(mode==="film"&&P.t>=FILM.read);
 const viewable=()=>!playing_()&&(flying()||aboardShip()||fainted())||(mode==="tess"&&tessIn<0)||mode==="feel"||mode==="feelEnd";
-vp.addEventListener("pointerdown",(e)=>{ if(viewable()&&e.target.tagName!=="BUTTON"){ look.id=e.pointerId; look.x=e.clientX; look.y=e.clientY; vp.setPointerCapture(e.pointerId); } });
+vp.addEventListener("pointerdown",(e)=>{ if(viewable()&&e.target.tagName!=="BUTTON"){ look.id=e.pointerId; look.x=e.clientX; look.y=e.clientY; try{ vp.setPointerCapture(e.pointerId); }catch{} } });
 vp.addEventListener("pointermove",(e)=>{ if(!viewable()) return; if(document.pointerLockElement===vp) turnView(e.movementX,e.movementY); else if(look.id===e.pointerId){ turnView(e.clientX-look.x,e.clientY-look.y); look.x=e.clientX; look.y=e.clientY; } else if(e.pointerType==="mouse"&&!e.buttons&&e.target.tagName!=="BUTTON"&&aboardShip()) turnView(clamp(e.movementX,-40,40),clamp(e.movementY,-40,40)); });
 for(const n of ["pointerup","pointercancel"]) vp.addEventListener(n,(e)=>{ if(look.id===e.pointerId) look.id=null; });
 // over the planet the wheel, or two fingers, brings it closer or lets it go
@@ -2161,7 +2167,7 @@ for(const n of ["pointerup","pointercancel"]) vp.addEventListener(n,(e)=>{ finge
 const aim_=new T.Raycaster(), table=new T.Plane(V(0,0,1),0.55); let pull=null;
 function ballAt(e){ const b=r.domElement.getBoundingClientRect(); aim_.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);
   const at=aim_.ray.intersectPlane(table,V()); if(at) play.dragTo(at.set(clamp(at.x,-2.1,2.1),clamp(at.y,0.6,2.35),at.z)); }
-vp.addEventListener("pointerdown",(e)=>{ if(!playing_()||paused||e.target.tagName==="BUTTON") return; pull={id:e.pointerId,x:e.clientX,y:e.clientY,on:false}; vp.setPointerCapture(e.pointerId); });
+vp.addEventListener("pointerdown",(e)=>{ if(!playing_()||paused||e.target.tagName==="BUTTON") return; pull={id:e.pointerId,x:e.clientX,y:e.clientY,on:false}; try{ vp.setPointerCapture(e.pointerId); }catch{} });
 vp.addEventListener("pointermove",(e)=>{ if(!pull||pull.id!==e.pointerId||!playing_()) return; pull.on||=Math.hypot(e.clientX-pull.x,e.clientY-pull.y)>=8; if(pull.on) ballAt(e); });
 for(const n of ["pointerup","pointercancel"]) vp.addEventListener(n,(e)=>{ if(pull?.id===e.pointerId){ if(pull.on) play.release(); pull=null; } });
 [...$("#tricks").children].forEach((b,i)=>b.addEventListener("click",()=>nudge(TRICK_NAMES[i])));
@@ -2180,9 +2186,9 @@ vp.addEventListener("pointerleave",()=>{edge=0;last_=null;});
 vp.addEventListener("pointerup",(e)=>release(e,true));
 vp.addEventListener("pointercancel",(e)=>release(e,false));
 $("#jumpbtn").addEventListener("pointerdown",(e)=>{ e.preventDefault(); e.stopPropagation(); jump(); });
-function resize(){ cam.aspect=vp.clientWidth/vp.clientHeight; r.setSize(vp.clientWidth,vp.clientHeight,false);
-  const pr=r.getPixelRatio(); rt.setSize(vp.clientWidth*pr|0,vp.clientHeight*pr|0); flatCam.aspect=cam.aspect; flatCam.updateProjectionMatrix(); buildSheet(cam.aspect); draw(); }
-document.onvisibilitychange=()=>{ if(document.hidden&&mode!=="title"&&mode!=="end"&&!paused) $("#play").click(); };
+function resize(){ const w=vp.clientWidth, h=vp.clientHeight; if(w<=0||h<=0) return; cam.aspect=w/h; r.setSize(w,h,false);
+  const pr=r.getPixelRatio(); rt.setSize(Math.max(1,w*pr|0),Math.max(1,h*pr|0)); flatCam.aspect=cam.aspect; flatCam.updateProjectionMatrix(); buildSheet(cam.aspect); draw(); }
+document.onvisibilitychange=()=>{ if(document.hidden&&!paused&&!["title","end","filmEnd","feelEnd","ending"].includes(mode)) togglePause(); };
 window.seek=(t)=>{mode="cine";$("#nextbtn").hidden=true;now=t;from={x:0,z:0.2,h:0};$("main").dataset.mode="cine";draw();};
 window.explore=(o)=>{mode="explore";Object.assign(P,{intro:1},o);$("main").dataset.mode="explore";draw();};
 window.hop=(o)=>{startHop(); if(o) Object.assign(P,o); if(o&&o.at!==undefined){const k=surfaces[o.at]; Object.assign(P,{x:k.x,z:k.z,y:k.y,floor:k.y,on:k});} draw();};

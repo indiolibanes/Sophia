@@ -50,7 +50,7 @@ export function createScore(ac, out) {
     if (!track) return;
     const t = ac.currentTime;
     track.bus.gain.cancelScheduledValues(t); track.bus.gain.setValueAtTime(track.bus.gain.value, t); track.bus.gain.linearRampToValueAtTime(0.0001, t + seconds);
-    setTimeout(() => track.bus.disconnect(), (seconds + 1) * 1000);
+    setTimeout(() => { track.bus.disconnect(); track.send.disconnect(); }, (seconds + 1) * 1000);
   }
   // cue: {piece, from, shift (semitones), volume}; null is silence. Called every frame.
   function play(cue) {
@@ -64,7 +64,7 @@ export function createScore(ac, out) {
         bus.connect(level); bus.connect(send); send.connect(hall);
         const notes = pieces[cue.piece], from = cue.from || 0;
         const first = notes.findIndex((x) => x.at >= from);
-        playing = {key, bus, notes, next: Math.max(0, first), zero: ac.currentTime + 0.1 - from, shift: cue.shift || 0, volume: cue.volume ?? 1};
+        playing = {key, bus, send, notes, next: Math.max(0, first), zero: ac.currentTime + 0.1 - from, shift: cue.shift || 0, volume: cue.volume ?? 1};
       }
     }
     if (!playing) return;
@@ -78,5 +78,6 @@ export function createScore(ac, out) {
       playing.next++;
     }
   }
-  return {play, now: () => playing?.key ?? '', duck(on) { level.gain.setTargetAtTime(on ? 0.22 : 0.55, ac.currentTime, 0.25); }};
+  let ducked = false;
+  return {play, now: () => playing?.key ?? '', duck(on) { on = !!on; if (on === ducked) return; ducked = on; level.gain.setTargetAtTime(on ? 0.22 : 0.55, ac.currentTime, 0.25); }};
 }
