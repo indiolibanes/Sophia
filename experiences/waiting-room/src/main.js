@@ -14,6 +14,7 @@ import {clone as cloneRig} from "three/addons/utils/SkeletonUtils.js";
 import {dressFlightUniform, fixForeheadStar, CLOTH} from "./flight-uniform.mjs";
 import {wearMascotBody} from "./mascot-body.mjs";
 import {prepareDressing, emptySuit} from "./dressing.mjs";
+import {createPlay, buildToys, TRICK_NAMES, THANKS} from "./play.mjs";
 import {buildHelmetBubble} from "./helmet-bubble.mjs";
 import {buildOrbitReading} from "./orbit-reading.js";
 import {buildRecDeck} from "./rec-deck.js";
@@ -619,7 +620,7 @@ function blinkTail(amount,time){
 }
 function useRig(name){ const rig=RIG[name]; if(!rig) return;
   // every scene starts unbuckled; only the chair scene straps her in
-  if(RIG.flight) RIG.flight.helmet.visible=false; RIG.flight?.dressing.set(1); ({B,rest,faces,tailGlow}=rig); for(const k in RIG) RIG[k].model.visible=RIG[k]===rig; }
+  if(RIG.flight) RIG.flight.helmet.visible=false; RIG.flight?.dressing.set(1); if(grin) grin.visible=false; ({B,rest,faces,tailGlow}=rig); for(const k in RIG) RIG[k].model.visible=RIG[k]===rig; }
 // Two suited rigs from the same kit: the white one with its helmet for the launch,
 // and the blue flight uniform for the deck and the film scenes.
 let own=false;
@@ -1178,13 +1179,14 @@ function lookAround(u){
 let wasAboard=false;
 // Two places in the voyage where nothing hurries: the whole Earth, seen from outside or
 // from her seat, and then a while of play in the Recreation Deck.
-const PLAY=17, ORBIT_HOLD=ORBIT+9, PLAY_AT=LEAVE-0.2;
-const stay={inside:false,orbit:false,holdAt:ORBIT_HOLD,linger:0,play:-1,idle:0,played:false,kicks:0,kickAt:-9,back:-9};
-function stayReset(){ Object.assign(stay,{inside:false,orbit:false,holdAt:ORBIT_HOLD,linger:0,play:-1,idle:0,played:false,kicks:0,kickAt:-9,back:-9}); $("#peek").hidden=$("#onward").hidden=true; }
+const PLAY=20, ORBIT_HOLD=ORBIT+9, PLAY_AT=LEAVE-0.2;
+const stay={inside:false,orbit:false,holdAt:ORBIT_HOLD,linger:0,play:-1,played:false,back:-9};
+function stayReset(){ Object.assign(stay,{inside:false,orbit:false,holdAt:ORBIT_HOLD,linger:0,play:-1,played:false,back:-9}); $("#peek").hidden=$("#onward").hidden=$("#tricks").hidden=true; toys.group.visible=false; }
 const inOrbit=()=>mode==="cine"&&stay.play<0&&now-WEND>=ORBIT+0.8&&now-WEND<PLAY_AT;
 function voyageButtons(){
   $("#peek").hidden=!inOrbit(); $("#peek").textContent=stay.inside?L.peekOut:L.peekIn;
-  $("#onward").hidden=!(stay.play>=0||(inOrbit()&&stay.orbit)); $("#onward").textContent=L.onward+" ▶";
+  $("#onward").hidden=!((stay.play>=0&&play.state.mode!=="thanks")||(inOrbit()&&stay.orbit)); $("#onward").textContent=L.onward+" ▶";
+  $("#tricks").hidden=!(stay.play>=0&&play.state.mode!=="thanks"); [...$("#tricks").children].forEach((b,i)=>b.textContent=L.tricks[i]);
 }
 function redrawStill(){ if(paused) draw(); else renderCine(Math.min(now,CINE)); }
 function peek(){
@@ -1193,20 +1195,17 @@ function peek(){
   if(!stay.orbit){ stay.orbit=true; stay.holdAt=Math.min(PLAY_AT-0.3,Math.max(ORBIT_HOLD,now-WEND)); }
   sfx("ting"); redrawStill();
 }
-function nudge(){ if(stay.play<0||paused) return; stay.idle=0; if(clock-stay.kickAt<1.8) return; stay.kickAt=clock; stay.kicks++; sfx("blip"); }
+function nudge(kind){ if(stay.play<0||paused) return; play.state.idle=0; play.trick(kind); }
 function onward(){
-  if(stay.play>=0){ stay.play=-1; stay.played=true; stay.back=clock; }
+  if(stay.play>=0){ if(play.thank()) return; stay.play=-1; stay.played=true; stay.back=clock; toys.group.visible=false; } // first she says goodbye
   else { stay.orbit=false; stay.inside=false; }
   look.yaw=look.pitch=0; if(paused){ paused=false; setPlay("pause"); ac?.resume(); } redrawStill();
 }
 function playScene(){
-  const t=stay.play, lap=t%PLAY, k=(clock-stay.kickAt)/1.8;
-  $("#note").hidden=true;
-  look.yaw=look.pitch=0; fox.visible=ready; rocket.visible=false; fox.scale.setScalar(1);
-  driftScene(lap,k>=0&&k<1?{kind:stay.kicks%3,k}:null); clearMem();
-  $("#count").hidden=$("#alt").hidden=$("#relaunch").hidden=$("#autocam").hidden=$("#hint").hidden=true;
-  $("#black").style.opacity=Math.max(1-span(lap,0,0.6),span(lap,PLAY-0.5,PLAY));
-  overlay(L.playHint,0,0,false,line(t,1,6)); voyageButtons();
+  look.yaw=look.pitch=0; fox.visible=ready; rocket.visible=false; renderPlay(); clearMem();
+  $("#note").hidden=true; $("#count").hidden=$("#alt").hidden=$("#relaunch").hidden=$("#autocam").hidden=$("#hint").hidden=true;
+  $("#black").style.opacity=Math.max(1-span(play.state.t,0,0.6),span(play.state.thanksT,THANKS-0.5,THANKS));
+  overlay(play.state.mode==="thanks"?L.thanks:L.playHint,0,0,false,play.state.mode==="thanks"?line(play.state.thanksT,0.9,THANKS):line(play.state.t,0.8,6)); voyageButtons();
 }
 function orbitInside(u){ // the same moment, from her seat
   stage(3); useRig("flight"); strapIn(); reading.globe(cam.aspect<1); $("#note").hidden=true; fox.visible=ready; fox.scale.setScalar(1);
@@ -1400,7 +1399,7 @@ function writing(u){
 const reading=buildOrbitReading(T,{solid,flat,card,earth});
 // the belt and the bubble helmet belong to the chair only
 const strapIn=()=>{ if(RIG.flight) RIG.flight.helmet.visible=true; };
-const FILM={read:8, end:25};
+const FILM={read:8, end:30};
 const FACING=pi+0.62; // turned toward the window
 const lens=(deg)=>{ cam.fov=360/pi*Math.atan(Math.tan(deg*pi/360)*clamp(1.15/cam.aspect,1,2.1)); };
 const blush=(v)=>faces.forEach((m)=>{ const i=m.morphTargetDictionary.Blush; if(i!==undefined) m.morphTargetInfluences[i]=v; });
@@ -1490,40 +1489,45 @@ function ascentCabin(u,km){
   if(!reduced) cam.position.y+=Math.sin(u*31)*0.0022*(1-span(u,CABIN,CABIN+10)); // the engines, still pushing hard
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(reading.scene,cam);
 }
-const along=(t,keys)=>{ let i=1; while(i<keys.length-1&&t>keys[i][0]) i++; const [a,p]=keys[i-1],[b,q]=keys[i], k=span(t,a,b); return p.map((v,n)=>v+(q[n]-v)*k); };
-function driftScene(t,push=null){ // push: a nudge from the viewer, {kind, k: 0..1}
-  const turned=push?push.k*push.k*(3-2*push.k)*pi*2:0, bounce=push?Math.sin(pi*push.k):0;
-  stage(2); useRig("flight"); magic.update(-1,0,0); bust.visible=false; memoryBird.visible=false;
-  const at=along(t,[[0,[-0.8,0.32,-0.9]],[1.3,[-0.72,0.38,-0.9]],[1.8,[-0.98,0.3,-1.05]],[3.3,[0.18,0.62,-0.95]],[5.4,[0.42,0.42,-0.8]],[7.5,[0.06,0.3,-0.8]],[9,[-0.22,0.38,-0.8]],[11.3,[-0.34,0.5,-0.75]],[12.8,[0.06,0.64,-0.85]],[14.4,[0.3,0.38,-0.75]],[17,[0.02,0.32,-0.25]]]);
-  const paw=along(t,[[0,[0]],[1,[1]],[1.5,[0]],[2.4,[0]],[3.1,[1]],[3.9,[0]]])[0];
-  const roll=reduced?-0.25:-along(t,[[0,[0]],[1.8,[0.12]],[3.3,[0.5]],[5.6,[pi*2-0.5]],[7.5,[pi*2+0.18]],[9.2,[pi*2-0.14]],[11.4,[pi*2+0.12]],[14.4,[pi*2]],[15.6,[pi*2+0.16]],[17,[pi*2]]])[0];
-  const flip=reduced?0:-span(t,11.5,14.2)*pi*2; // a slow backflip, ball and all
-  const grab=span(t,7.9,9)*(1-span(t,14.4,14.9)), wave=span(t,15,15.6);
-  const oops=span(t,3.3,3.6)*(1-span(t,4.1,4.4)), laugh=span(t,4.3,4.8), hug=span(t,9,9.4)*(1-span(t,10.8,11.3));
-  pose({x:at[0],z:at[2],h:pi+0.45-span(t,4.4,6)*0.4+(push?.kind===0?turned:0),time:t*1.3,lift:at[1]+bounce*0.22,spread:Math.max(bounce,0.55*span(t,1.7,2.3)),mood:{Surprised:oops,Smile:Math.max(laugh,bounce,span(t,0,0.8)*0.4),Blink_Both:Math.max(laugh*(1-span(t,5.4,5.9))*0.7,hug*0.85,span(t,16,16.3)*(1-span(t,16.5,16.8)))}});
-  const centre=V(at[0],at[1]+0.48,at[2]), held=V(at[0],at[1]+0.5+(reduced?0:Math.sin(t*3)*0.012),at[2]+0.38);
-  if(paw>0) reach([B.LeftForeArm,B.LeftArm],B.LeftHand,V(...along(t,[[0,[-0.32,1.0,-0.9]],[1.05,[-0.32,1.0,-0.9]],[3.3,[0.55,1.22,-0.95]]])),paw*0.92);
-  if(grab>0){ reach([B.LeftForeArm,B.LeftArm],B.LeftHand,held.clone().add(V(0.12,0,-0.03)),grab*0.95); reach([B.RightForeArm,B.RightArm],B.RightHand,held.clone().add(V(-0.12,0,-0.03)),grab*0.95); }
-  if(wave>0) reach([B.RightForeArm,B.RightArm],B.RightHand,wp(B.RightArm).add(V(-0.24+(reduced?0:Math.sin(t*10)*0.08),0.24,0.14)),wave);
-  const kick=reduced?0:Math.sin(t*5.2)*0.22*span(t,1.8,2.4)*(1-0.7*hug);
-  const axis=V(Math.cos(pi+0.45),0,-Math.sin(pi+0.45)); spin(B.LeftUpLeg,axis,kick); spin(B.RightUpLeg,axis,-kick);
-  const q=new T.Quaternion().setFromAxisAngle(V(1,0,0),flip-(push?.kind===1?turned:0)).multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),roll+(push?.kind===2?turned:0)));
-  fox.position.sub(centre).applyQuaternion(q).add(centre); fox.quaternion.premultiply(q); fox.updateMatrixWorld(true);
-  // the ball: tapped away, back off the far wall, hugged, then sent once round her
-  let ball=V(...along(t,[[0,[-0.32,1.0,-0.9]],[1.05,[-0.32,1.0,-0.9]],[3.3,[0.55,1.22,-0.95]],[5.4,[0.95,1.4,-1.2]],[6.6,[1.08,1.3,-1.45]],[7.9,[0.55,1.15,-1.0]]]));
-  const mine=held.clone().sub(centre).applyQuaternion(q).add(centre);
-  ball.lerp(mine,span(t,7.9,9));
-  if(t>14.5){ const a=span(t,14.5,16.8)*pi*2; ball.lerp(centre.clone().add(V(Math.sin(a)*0.6,0.06+Math.sin(a*0.5)*0.42,Math.cos(a)*0.42)),span(t,14.5,15)); }
-  ball.add(V(bounce*0.5*(push?.kind===2?-1:1),bounce*0.3,0));
-  blush(Math.max(laugh*0.9,hug,bounce)); blinkTail(0.2*laugh+0.5*bounce,t);
-  paintWindow(t,false); deck.setReady(false); deck.update(t,{held:ball});
-  lens(46); cam.position.set(at[0]*0.18,1.12,1.75-span(t,3.2,7.5)*0.2); cam.lookAt(at[0]*0.3+0.1,0.98,-1.0);
-  cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(cabin,cam);
+// ---------- play in zero gravity (play.mjs does the moving) ----------
+var grin=null; // a small curve for a mouth: her morph alone is too faint to read as a smile
+function smileMouth(amount){
+  if(!grin){ const R=0.027, SPAN=2.3; grin=new T.Group(); const arc=new T.Mesh(new T.TorusGeometry(R,0.0036,6,28,SPAN),flat(0x3a1a12)); arc.rotation.z=-pi/2-SPAN/2; arc.position.set(0,R,0.008); grin.add(arc);
+    grin.position.set(0.1474,0.0333,-0.0535); grin.quaternion.set(-0.0971,0.8,0.1347,0.5766).normalize(); RIG.flight.B.Head.add(grin); }
+  grin.visible=amount>0.45; grin.scale.setScalar((0.6+0.4*clamp(amount))/1.5);
 }
+function renderPlay(){
+  const s=play.state; stage(2); useRig("flight"); magic.update(-1,0,0); bust.visible=false; memoryBird.visible=false; toys.group.visible=true;
+  const speed=s.vel.length(), t=s.t, calm=s.mode==="thanks", thanks=calm?s.thanksT:0, move=reduced?0:1;
+  const smile=Math.max(s.happy,s.hold*0.6,span(thanks,0.6,1.3));
+  pose({x:s.pos.x,z:s.pos.z,h:pi,time:t*1.5,lift:s.pos.y-0.48,spread:s.trick?.kind==="twirl"?Math.sin(pi*s.trick.k):Math.max(0,s.happy-0.5)*(1-s.hold),
+    mood:{Smile:smile,Surprised:s.mode==="chase"&&s.drag?0.5:0,Blink_Both:calm?span(thanks,2,2.3)*(1-span(thanks,3,3.3)):(s.happy>0.75?0.9:0)}});
+  // the whole body turns about her middle
+  const centre=V(s.pos.x,s.pos.y,s.pos.z); fox.position.sub(centre).applyQuaternion(s.quat).add(centre); fox.quaternion.premultiply(s.quat); fox.updateMatrixWorld(true);
+  const across=V(1,0,0).applyQuaternion(s.quat), up=V(0,1,0).applyQuaternion(s.quat), fwd=V(0,0,1).applyQuaternion(s.quat);
+  // legs paddle faster the faster she flies, and tuck in for a somersault
+  const tuck=s.trick?.kind==="flip"?Math.sin(pi*s.trick.k):0, beat=Math.sin(t*(5+speed*3))*(0.16+Math.min(0.45,speed*0.2))*move*(1-tuck)*(calm?0.3:1);
+  for(const [name,side] of [["Left",1],["Right",-1]]){ spin(B[name+"UpLeg"],across,beat*side-tuck*0.9); spin(B[name+"Leg"],across,-beat*side*0.7+Math.abs(beat)*0.4+tuck*1.2); }
+  ["TailBase","Tail_01","Tail_02","Tail_03","Tail_04"].forEach((n,i)=>spin(B["POC_"+n],up,(Math.sin(t*4-i*0.8)*0.12-clamp(s.vel.x*0.09,-0.22,0.22))*move));
+  // she keeps an eye on the ball
+  const to=s.ball.clone().sub(wp(B.Head)); if(!calm){ const yaw=clamp(Math.atan2(to.dot(across),to.dot(fwd)),-0.7,0.7); spin(B.Neck,up,yaw*0.3); spin(B.Head,up,yaw*0.4); }
+  const paws_=s.hold>s.reach?s.hold:s.reach*(s.trick?0.4:1);
+  if(paws_>0.02) for(const [name,side] of [["Left",1],["Right",-1]]){
+    const open=0.12+(1-s.hold)*0.05; reach([B[name+"ForeArm"],B[name+"Arm"]],B[name+"Hand"],s.ball.clone().addScaledVector(across,side*open),paws_*0.95); }
+  if(thanks>2.9) reach([B.RightForeArm,B.RightArm],B.RightHand,wp(B.RightArm).add(V(-0.22+Math.sin(t*11)*0.08*move,0.24,0.16)),span(thanks,2.9,3.25)); // and waves
+  const pull=clamp(speed*0.035,0,0.09)*move; fox.scale.set(1-pull*0.5,1+pull,1-pull*0.5); fox.updateMatrixWorld(true);
+  smileMouth(smile);
+  blush(smile*0.9); blinkTail(0.12+0.4*s.happy,t);
+  toys.update(s); paintWindow(t,false); deck.setReady(false); deck.update(t,{held:s.ball});
+  const tall=cam.aspect<1, close=span(thanks,0.4,1.8), follow=tall?0.72:0.22;
+  lens(tall?40:50); cam.position.set(s.pos.x*follow*(1-close),1.4-close*0.1,(tall?2.4:2.85)-close*(tall?0.4:0.9)); cam.lookAt(s.pos.x*(tall?0.8:0.35)*(1-close),(tall?1.38:1.25)-close*(tall?0.25:0.08),-0.8+close*0.6);
+  cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(cabin,cam); fox.scale.setScalar(1);
+}
+function playSounds(){ const names={catch:"hi",toss:"hop",trick:"uuh",hoop:"ting",bounce:"blip",thanks:"hum"}; for(const e of play.state.events.splice(0)) sfx(names[e]); }
 function renderFilm(t){
   paws.forEach((g)=>g.visible=false); body.visible=false; ring.visible=false; fox.visible=ready; rocket.visible=false; fox.scale.setScalar(1);
   blush(0); const first=t<FILM.read;
-  if(first) readScene(t); else { look.yaw=look.pitch=0; driftScene(Math.min(t,FILM.end)-FILM.read); }
+  if(first) readScene(t); else { look.yaw=look.pitch=0; renderPlay(); }
   clearMem(); showTries(false); $("#count").hidden=true;
   $("#autocam").hidden=!(first&&Math.abs(look.yaw)+Math.abs(look.pitch)>0.02); $("#hint").hidden=!(first&&t>3.4&&t<7); $("#hint").textContent=L.lookHint;
   $("#black").style.opacity=Math.max(1-span(t,0,0.6),span(t,FILM.read-0.5,FILM.read)*(1-span(t,FILM.read,FILM.read+0.5)));
@@ -1535,12 +1539,12 @@ function startFilm(){ $("main").classList.remove("launch"); leaveLaunch(); look.
 function filmStep(dt){
   const before=P.t; P.t+=dt; const cue=(t,name)=>before<t&&P.t>=t&&sfx(name);
   cue(0.2,"call"); cue(3.0,"ting"); cue(3.3,"hum"); cue(5.1,"paper");
-  cue(FILM.read+1,"ting"); cue(FILM.read+1.7,"hop"); cue(FILM.read+3.3,"uuh"); cue(FILM.read+4.5,"hi");
-  cue(FILM.read+6.6,"ting"); cue(FILM.read+9,"hop"); cue(FILM.read+11.6,"hum"); cue(FILM.read+14.5,"ting"); cue(FILM.read+15.2,"hi");
+  if(before<FILM.read&&P.t>=FILM.read) play.reset();
+  if(P.t>=FILM.read){ if(P.t>=FILM.end-THANKS) play.thank(); play.step(dt); playSounds(); }
   renderFilm(P.t);
   if(P.t>=FILM.end){ mode="filmEnd"; setPlay("replay"); $("#nextbtn").textContent=L.next+" ▶"; $("#nextbtn").hidden=false; }
 }
-window.filmTest=(t)=>{ mode="filmEnd"; $("main").dataset.mode="film"; $("#nextbtn").hidden=true; P.t=t; renderFilm(t); };
+window.filmTest=(t)=>{ mode="filmEnd"; $("main").dataset.mode="film"; $("#nextbtn").hidden=true; P.t=t; if(t>=FILM.read) play.seek(t-FILM.read,FILM.end-FILM.read-THANKS); renderFilm(t); };
 
 // ---------- the cabin, where the suit waits ----------
 const cabin=new T.Scene(); cabin.background=new T.Color(0x151a33);
@@ -1551,6 +1555,7 @@ function paintWindow(t,flying,planet=0){ const c=view_.image.getContext("2d"); c
   if(flying&&planet>0){ c.save(); c.globalAlpha=planet; c.globalCompositeOperation="lighter"; const size=380; c.drawImage(celestial.canvas(2),256-size/2+40,220-size/2+Math.sin(t)*6,size,size); c.restore(); }
   view_.needsUpdate=true; }
 const deck=buildRecDeck(T,{solid,flat,card,porthole:view_}); cabin.add(deck.group);
+const play=createPlay(T), toys=buildToys(T,{solid,flat}); cabin.add(toys.group); toys.group.visible=false;
 const magic=buildTransformation(T,{card}); cabin.add(magic.group);
 // the uniform waits on its stand, whole, until she walks up to it
 const hanger=new T.Group(); hanger.position.y=0.12; bust.add(hanger);
@@ -1866,11 +1871,11 @@ function tick(ts){ const dt=Math.min(0.1,(ts-last)/1000||0); last=ts; requestAni
   if(mode==="tess"){ tessStep(dt); return; }
   if(mode==="cabin"){ if(cabinStep(dt)) renderCabin(); return; }
   if(mode==="explore"){ walkStep(dt); if(mode==="explore") renderExplore(); return; }
-  if(stay.play>=0){ stay.play+=dt; stay.idle+=dt; if(stay.kicks?stay.idle>30:stay.play>=PLAY) onward(); else renderCine(Math.min(now,CINE)); return; }
+  if(stay.play>=0){ const s=play.state; stay.play+=dt; if((s.t>=PLAY&&s.idle>=5)||s.t>=75) play.thank(); play.step(dt); playSounds(); if(s.done) onward(); else renderCine(Math.min(now,CINE)); return; }
   if(fainted()&&look.id!==null){ renderCine(now); return; }
   const before=now; now+=dt;
   if(stay.orbit&&now-WEND>stay.holdAt){ stay.linger+=dt; now=Math.max(before,WEND+stay.holdAt); } // she stays until asked to go on
-  if(!stay.played&&before<WEND+PLAY_AT&&now>=WEND+PLAY_AT){ now=WEND+PLAY_AT; Object.assign(stay,{play:0,idle:0,kicks:0,inside:false}); }
+  if(!stay.played&&before<WEND+PLAY_AT&&now>=WEND+PLAY_AT){ now=WEND+PLAY_AT; Object.assign(stay,{play:0,inside:false}); play.reset(); }
   if(before<WEND&&now>=WEND){ now=WEND; yay(false); startHop(); return; } while(fired<events.length&&events[fired][0]<=now) events[fired++][1]();
   renderCine(Math.min(now,CINE)); $("#bar").style.width=(100*Math.min(now,CINE)/CINE)+"%";
   if(now>=CINE){mode="end";setPlay("replay"); $("#nextbtn").textContent=L.next+" ▶"; $("#nextbtn").hidden=false;}
@@ -1941,7 +1946,8 @@ function release(e,tap){ const start=presses.get(e.pointerId); presses.delete(e.
 const flying=()=>$("main").classList.contains("launch");
 // inside the ship a mouse only has to move; elsewhere, and on touch, it is a drag
 const turnView=(dx,dy)=>{ swing(dx,dy); if(paused||mode==="filmEnd"||mode==="end") draw(); };
-const viewable=()=>flying()||aboardShip()||fainted()||(mode==="tess"&&tessPick===null);
+const playing_=()=>stay.play>=0||(mode==="film"&&P.t>=FILM.read);
+const viewable=()=>!playing_()&&(flying()||aboardShip()||fainted())||(mode==="tess"&&tessPick===null);
 vp.addEventListener("pointerdown",(e)=>{ if(viewable()&&e.target.tagName!=="BUTTON"){ look.id=e.pointerId; look.x=e.clientX; look.y=e.clientY; vp.setPointerCapture(e.pointerId); } });
 vp.addEventListener("pointermove",(e)=>{ if(!viewable()) return; if(document.pointerLockElement===vp) turnView(e.movementX,e.movementY); else if(look.id===e.pointerId){ turnView(e.clientX-look.x,e.clientY-look.y); look.x=e.clientX; look.y=e.clientY; } else if(e.pointerType==="mouse"&&!e.buttons&&e.target.tagName!=="BUTTON"&&aboardShip()) turnView(clamp(e.movementX,-40,40),clamp(e.movementY,-40,40)); });
 for(const n of ["pointerup","pointercancel"]) vp.addEventListener(n,(e)=>{ if(look.id===e.pointerId) look.id=null; });
@@ -1954,6 +1960,14 @@ vp.addEventListener("pointerdown",(e)=>{ if(e.pointerType==="touch"&&e.target.ta
 vp.addEventListener("pointermove",(e)=>{ if(!fingers.has(e.pointerId)) return; fingers.set(e.pointerId,[e.clientX,e.clientY]);
   if(fingers.size!==2||!zoomable()) return; const [a,b]=[...fingers.values()], d=Math.hypot(a[0]-b[0],a[1]-b[1]); look.id=null; tapAt=null; if(spread&&d) zoomBy(spread/d); spread=d; });
 for(const n of ["pointerup","pointercancel"]) vp.addEventListener(n,(e)=>{ fingers.delete(e.pointerId); spread=0; });
+// drag the ball and she goes after it; let go while moving and it flies
+const aim_=new T.Raycaster(), table=new T.Plane(V(0,0,1),0.55); let pull=null;
+function ballAt(e){ const b=r.domElement.getBoundingClientRect(); aim_.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);
+  const at=aim_.ray.intersectPlane(table,V()); if(at) play.dragTo(at.set(clamp(at.x,-2.1,2.1),clamp(at.y,0.6,2.35),at.z)); }
+vp.addEventListener("pointerdown",(e)=>{ if(!playing_()||paused||e.target.tagName==="BUTTON") return; pull={id:e.pointerId,x:e.clientX,y:e.clientY,on:false}; vp.setPointerCapture(e.pointerId); });
+vp.addEventListener("pointermove",(e)=>{ if(!pull||pull.id!==e.pointerId||!playing_()) return; pull.on||=Math.hypot(e.clientX-pull.x,e.clientY-pull.y)>=8; if(pull.on) ballAt(e); });
+for(const n of ["pointerup","pointercancel"]) vp.addEventListener(n,(e)=>{ if(pull?.id===e.pointerId){ if(pull.on) play.release(); pull=null; } });
+[...$("#tricks").children].forEach((b,i)=>b.addEventListener("click",()=>nudge(TRICK_NAMES[i])));
 // a click (not a drag) turns the orbit view inside out, or nudges her while she plays
 let tapAt=null;
 vp.addEventListener("pointerdown",(e)=>{ tapAt=e.button===0&&e.target.tagName!=="BUTTON"?[e.clientX,e.clientY]:null; });
@@ -1973,7 +1987,7 @@ window.seek=(t)=>{mode="cine";$("#nextbtn").hidden=true;now=t;from={x:0,z:0.2,h:
 window.explore=(o)=>{mode="explore";Object.assign(P,{intro:1},o);$("main").dataset.mode="explore";draw();};
 window.hop=(o)=>{startHop(); if(o) Object.assign(P,o); if(o&&o.at!==undefined){const k=surfaces[o.at]; Object.assign(P,{x:k.x,z:k.z,y:k.y,floor:k.y,on:k});} draw();};
 window.cabinTest=(o)=>{enterCabin(); if(o) Object.assign(P,o); if(o&&o.suited){suited=true; suitT=o.suitT??9; P.face=P.h+pi+(o.turn||0); caught=!!o.caught;} draw();};
-window.playTest=(t,k)=>{startLaunch(); now=WEND+PLAY_AT; while(fired<events.length&&events[fired][0]<=now) fired++; stay.play=t; if(k!==undefined){ stay.kicks=1; stay.kickAt=clock-k*1.8; } draw();};
+window.playTest=(t,thanksAt,live)=>{startLaunch(); now=WEND+PLAY_AT; while(fired<events.length&&events[fired][0]<=now) fired++; play.seek(t,thanksAt); stay.play=t; paused=!live; draw();};
 window.orbitTest=(u)=>{window.launchSeek(u); stay.inside=true; draw();};
 window.launchSeek=(u)=>{startLaunch(); now=WEND+u; while(fired<events.length&&events[fired][0]<=now) fired++; draw();};
 window.state=()=>({h:+P.h.toFixed(2),pitch:+P.pitch.toFixed(2),waveT:+waveT.toFixed(2),cool:+cool.toFixed(1),mode,x:+P.x.toFixed(2),z:+P.z.toFixed(2),y:+P.y.toFixed(2),now:+now.toFixed(1),lang,ready,suited,at:P.at,face:+(P.face||0).toFixed(2)});
