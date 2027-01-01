@@ -1323,6 +1323,7 @@ const doorButtons=ROOMS.map((id,i)=>{ const b=document.createElement("button"); 
   for(const off of ["pointerleave","blur"]) b.addEventListener(off,()=>{ tessHover=null; if(paused) draw(); }); return b; });
 function startTess(back=null){ $("main").classList.remove("launch"); leaveLaunch(); look.yaw=look.pitch=0; document.exitPointerLock?.(); mode="tess"; visit=null; tessGoal=tessHover=null; tessIn=-1; paused=false; keys.clear(); leap=null; auto=false; yay(false); say(); stopScore(); blush(0);
   tessT=back===null?0:TESS.choose+1; tess.home(back===null?null:ROOMS.indexOf(back));
+  stage(5); r.compile(tess.scene,cam); // every shader now, not in the middle of the dive
   $("main").dataset.mode="tess"; $("#nextbtn").hidden=true; $("#count").hidden=true; $("#tries").hidden=true; $("#note").hidden=true; $("#bar").style.width="0"; setPlay("pause"); renderTess(); }
 // she is sent to a door; a locked one only says so
 function pickRoom(i){ if(mode!=="tess"||tessIn>=0||tessT<TESS.choose) return; audio(); paused=false; setPlay("pause");
