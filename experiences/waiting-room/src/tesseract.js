@@ -7,7 +7,7 @@ const span = (t, a, b) => { const k = clamp((t - a) / (b - a)); return k * k * (
 
 // seconds: the hypercube, the dive into it, and the moment a room can be chosen
 export const TESS = {dive: 3.4, inside: 5.8, choose: 6.4, fly: 1.5};
-export const ROOMS = ['waiting', 'orbit', 'deck', 'empty', 'piano'];
+export const ROOMS = ['waiting', 'orbit', 'deck', 'empty', 'feeling', 'piano'];
 
 export function buildTesseract(T, {card}) {
   const scene = new T.Scene(); scene.background = new T.Color(0x05040c); scene.fog = new T.FogExp2(0x05040c, 0.085);
@@ -115,6 +115,11 @@ export function buildTesseract(T, {card}) {
       c.fillStyle = '#e9e0c8'; c.beginPath(); c.arc(128, 150, 52, -Math.PI / 2, Math.PI / 2); c.arc(128, 176, 26, Math.PI / 2, -Math.PI / 2); c.arc(128, 124, 26, Math.PI / 2, -Math.PI / 2, true); c.fill();
       c.strokeStyle = '#e9e0c8'; c.lineWidth = 3; c.beginPath(); c.arc(128, 150, 52, 0, TAU); c.stroke();
     },
+    feeling(c) {
+      c.strokeStyle = '#c9a8ef'; c.lineWidth = 5; c.lineCap = 'round';
+      for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + 0.2, x = 128 + Math.cos(a) * 96, y = 150 + Math.sin(a) * 108; c.beginPath(); c.moveTo(128, 150); c.quadraticCurveTo(128 + Math.cos(a + 0.5) * 54, 150 + Math.sin(a + 0.5) * 60, x, y); c.stroke(); c.beginPath(); c.arc(x, y, 6, 0, TAU); c.fillStyle = '#ffd9a8'; c.fill(); }
+      c.fillStyle = '#ff7a68'; c.beginPath(); c.moveTo(128, 186); c.bezierCurveTo(62, 146, 84, 96, 128, 128); c.bezierCurveTo(172, 96, 194, 146, 128, 186); c.fill();
+    },
     piano(c) {
       c.fillStyle = '#f4efe2'; c.beginPath(); c.moveTo(48, 214); c.lineTo(48, 110); c.bezierCurveTo(70, 60, 150, 70, 156, 130); c.bezierCurveTo(162, 172, 220, 150, 212, 214); c.fill();
       c.fillRect(56, 214, 12, 56); c.fillRect(190, 214, 12, 56);
@@ -122,7 +127,7 @@ export function buildTesseract(T, {card}) {
       c.fillStyle = '#ffd27f'; c.beginPath(); c.moveTo(150, 60); c.lineTo(214, 34); c.lineTo(188, 82); c.lineTo(178, 66); c.fill();
     },
   };
-  const backs = {waiting: ['#e8dcc4', '#8f7a58'], orbit: ['#2a3568', '#0c1028'], deck: ['#3a2a58', '#140e28'], empty: ['#1b1740', '#08061a'], piano: ['#4a1f45', '#160a1e']};
+  const backs = {waiting: ['#e8dcc4', '#8f7a58'], orbit: ['#2a3568', '#0c1028'], deck: ['#3a2a58', '#140e28'], empty: ['#1b1740', '#08061a'], feeling: ['#3a1430', '#12061a'], piano: ['#4a1f45', '#160a1e']};
   const doors = ROOMS.map((id) => {
     const group = new T.Group(); scene.add(group);
     const map = card(256, 320, (c) => {
@@ -137,8 +142,8 @@ export function buildTesseract(T, {card}) {
   });
   // wide screens: one shelf; tall screens: two, two and one
   const layouts = {
-    wide: [[-3.2, 1.75], [-1.6, 2.05], [0, 2.2], [1.6, 2.05], [3.2, 1.75]],
-    tall: [[-0.72, 3.35], [0.72, 3.35], [-0.72, 1.75], [0.72, 1.75], [0, 0.15]],
+    wide: [[-3.5, 1.65], [-2.1, 1.98], [-0.7, 2.18], [0.7, 2.18], [2.1, 1.98], [3.5, 1.65]],
+    tall: [[-0.72, 3.45], [0.72, 3.45], [-0.72, 1.76], [0.72, 1.76], [-0.72, 0.07], [0.72, 0.07]],
   };
 
   // Returns where she is; `picked` is the door index once chosen, `gone` its flight time.
@@ -166,7 +171,7 @@ export function buildTesseract(T, {card}) {
       d.border.material.opacity = d.picture.material.opacity;
     });
 
-    const distance = tall ? Math.max(7.4, 3.5 / camera.aspect) : Math.max(5.4, 9.4 / camera.aspect);
+    const distance = tall ? Math.max(7.4, 3.5 / camera.aspect) : Math.max(5.4, 10.2 / camera.aspect);
     const height = tall ? 1.25 : 1.35;
     camera.up.set(0, 1, 0);
     camera.position.set(Math.sin(look.yaw * 0.5) * distance, height - Math.sin(look.pitch * 0.5) * distance * 0.5, Math.cos(look.yaw * 0.5) * distance);
