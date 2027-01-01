@@ -22,13 +22,13 @@ export function buildMouth(T) {
   return {
     object: disc,
     // k: 0 not there yet, 1 right in front of the ship
-    update(k, camera, time) {
+    update(k, camera, time, plunge = 0) {
       disc.visible = k > 0.001; if (!disc.visible) return;
       uniforms.time.value = time; uniforms.show.value = Math.min(1, k * 2.5);
       const tall = camera.aspect < 0.95;
       disc.position.set(tall ? 1.2 : 3.6, tall ? 2.6 : 1.5, -1.5);
       disc.quaternion.copy(camera.quaternion);
-      disc.scale.setScalar(0.25 + 2.35 * k * k);
+      disc.scale.setScalar(0.25 + 2.35 * k * k + 1.9 * plunge * plunge);
     },
   };
 }

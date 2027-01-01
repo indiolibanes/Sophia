@@ -153,10 +153,22 @@ export function dressFlightUniform(T, model, B, card) {
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SOPHIA', W / 2, H / 2 + 3, W - 44);
     });
     map.anisotropy = 8;
-    const tape_ = lay(32, 6, (s, t) => [cu + xAt(middle + (s - 0.5) * w * size), cv + (t - 0.5) * h, s, t],
-      new T.MeshStandardMaterial({ map, roughness: 0.7, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.25 }),
-      facing, 0, (x, y) => smooth(x - cu, y - cv) + clear);
-    tape_.name = 'name-tag';
+    // A stiff strip, not part of the cloth: sewn vertex by vertex it took each vertex's
+    // own bone weights, and the letters bent out of shape whenever she moved.
+    const strip = new T.PlaneGeometry(1, 1, 32, 6), at = strip.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      const s = at.getX(i), x = xAt(middle + s * w * size), y = at.getY(i) * h;
+      const p = hips.clone().addScaledVector(up, (cv + y) * size).addScaledVector(across, (cu + x) * size).addScaledVector(facing, smooth(x, y) + clear + 0.006 * size);
+      at.setXYZ(i, p.x, p.y, p.z);
+    }
+    strip.computeVertexNormals();
+    strip.applyMatrix4(model.matrixWorld.clone().invert());
+    const badge_ = new T.Mesh(strip, new T.MeshStandardMaterial({ map, roughness: 0.7, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -4 }));
+    badge_.name = 'name-tag';
+    badge_.frustumCulled = false;
+    model.add(badge_);
+    model.updateMatrixWorld(true);
+    B.Spine2.attach(badge_);
   };
 
   // the metal collar, measured on the cloth just under the chin

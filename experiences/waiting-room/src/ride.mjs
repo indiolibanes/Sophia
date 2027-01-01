@@ -10,21 +10,27 @@ const span = (t, a, b) => { const k = clamp((t - a) / (b - a)); return k * k * (
 
 export function buildRide(T, {halo}) {
   const group = new T.Group();
-  const uniforms = {time: {value: 0}, travel: {value: 0}, open: {value: 0}, folds: {value: 6}, arrive: {value: 0}, sway: {value: new T.Vector2()}};
+  const uniforms = {time: {value: 0}, travel: {value: 0}, open: {value: 0}, folds: {value: 6}, arrive: {value: 0}, press: {value: 0}, sway: {value: new T.Vector2()}};
   const sky = new T.Mesh(new T.SphereGeometry(18, 64, 48), new T.ShaderMaterial({side: T.BackSide, depthWrite: false, depthTest: false, uniforms,
     vertexShader: 'varying vec3 dir; void main(){ dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform float time, travel, open, folds, arrive; uniform vec2 sway; varying vec3 dir;
+    fragmentShader: `uniform float time, travel, open, folds, arrive, press; uniform vec2 sway; varying vec3 dir;
       vec3 hue(float t){ return .5+.5*cos(6.2831853*(t+vec3(0.,.31,.64))); }
       void main(){
         vec3 d=normalize(dir); float ahead=max(-d.z,0.);
         vec2 p=d.xy/max(abs(d.z),.12);
         p-=sway*(1.-clamp(length(p),0.,1.));                 // the road bends
-        float r=length(p)+1e-4, a=atan(p.y,p.x)+time*.12+.35*sin(log(r)*2.+time*.5);
+        // speed and pressure: shock rings run outward, the tube is squeezed and let go, the middle twists
+        float far_=length(p);
+        p*=1.+press*(.2*sin(far_*10.-time*9.)*exp(-far_*.7)-.3*sin(time*2.4)/(1.+far_*far_*3.));
+        p*=vec2(1.+press*.24*sin(time*3.3), 1.-press*.24*sin(time*3.3));
+        float raw=atan(p.y,p.x);
+        float r=length(p)+1e-4, a=raw+time*.12+.35*sin(log(r)*2.+time*.5)+press*1.3*exp(-r*1.6)*sin(time*1.7);
         float wedge=6.2831853/folds; a=abs(mod(a,wedge)-wedge*.5);   // the kaleidoscope
         float z=.55/r+travel;                                // how far down the road
         vec2 q=vec2(z, a*3.+.35*sin(z*1.7+time*.4));
         q+=.28*vec2(sin(q.y*3.1+time*.7), cos(q.x*2.3-time*.6));     // melt it
-        float band=pow(.5+.5*sin(q.x*5.5+sin(q.y*4.)*1.8),3.);
+        vec3 split=vec3(-1.,0.,1.)*press*1.15;                // the colours come apart
+        vec3 band=pow(.5+.5*sin(q.x*5.5+sin(q.y*4.)*1.8+split),vec3(3.));
         float vein=pow(.5+.5*sin(q.y*13.+q.x*2.6),9.);
         float cell=pow(abs(sin(q.x*2.9)*sin(q.y*7.)),.35);
         vec3 col=hue(z*.085+a*.35+time*.025)*band*cell
@@ -32,6 +38,8 @@ export function buildRide(T, {halo}) {
                 +hue(r*.35-time*.04+.2)*.07;
         col*=smoothstep(.0,.16,r);                           // dark where it is still far
         col*=mix(1.,.45,smoothstep(1.4,4.5,r));              // and toward the edges of sight
+        float lance=pow(.5+.5*sin(raw*90.+sin(raw*37.)*3.),24.)*pow(.5+.5*sin(log(r)*5.-time*13.+raw*23.),3.);
+        col+=press*lance*smoothstep(.18,1.4,r)*vec3(.7,.86,1.)*1.1; // light drawn into needles
         float glow=exp(-r*r*(46.-34.*arrive))*ahead;
         col+=vec3(.86,.92,1.)*glow*(.5+1.1*arrive);
         col*=.9;
@@ -88,15 +96,18 @@ export function buildRide(T, {halo}) {
     uniforms.arrive.value = span(s, RIDE - 3, RIDE);
     uniforms.sway.value.set(Math.sin(s * 0.6) * 0.22 * still, Math.cos(s * 0.45) * 0.16 * still);
     const here = span(s, 0.8, 2.6) * (1 - span(s, RIDE - 1.4, RIDE - 0.2));
+    const press = reduced ? 0 : span(s, 2, 4.5) * (1 - span(s, RIDE - 2.4, RIDE - 0.4)) * (0.72 + 0.28 * Math.sin(s * 2.9));
+    uniforms.press.value = press;
     gates.forEach(({g, material}, i) => {
       const z = 6 - ((((i * SPACING - travel * 4) % (LOOP * SPACING)) + LOOP * SPACING) % (LOOP * SPACING));
       g.position.set(Math.sin(z * 0.09 + s * 0.6) * -z * 0.035 * still, 1.2 + Math.cos(z * 0.08 + s * 0.45) * -z * 0.028 * still, z);
       g.rotation.z = i * 0.37 + s * (i % 2 ? 0.5 : -0.35) * still;
+      const squash = press * 0.34 * Math.sin(s * 3.4 + i * 1.7); g.scale.set(1 + squash, 1 - squash, 1);
       material.opacity = here * clamp((z + 38) / 14) * clamp((5.4 - z) / 3);
     });
     ribbons.forEach((m, k) => { m.rotation.z = s * (k % 2 ? 0.34 : -0.28) * still; m.position.y = 1.2; m.position.z = Math.sin(s * 0.9 + k) * 1.4 * still; m.material.opacity = 0.7 * here; });
     sparks.forEach((p, i) => {
-      const z = 5 - (((p.z - travel * 7) % 40) + 40) % 40, x = Math.cos(p.a) * p.r, y = 1.2 + Math.sin(p.a) * p.r, long = (0.25 + s * 0.09) * (reduced ? 0.2 : 1);
+      const z = 5 - (((p.z - travel * 7) % 40) + 40) % 40, x = Math.cos(p.a) * p.r, y = 1.2 + Math.sin(p.a) * p.r, long = (0.25 + s * 0.09) * (1 + press * 2.2) * (reduced ? 0.2 : 1);
       at.set([x, y, z, x, y, z - long], i * 6);
     });
     lines.attributes.position.needsUpdate = true; streaks.material.opacity = here;
@@ -106,10 +117,11 @@ export function buildRide(T, {halo}) {
     camera.up.set(Math.sin(roll), Math.cos(roll), 0);
     const wide = Math.max(1, Math.min(1.35, 0.9 / camera.aspect)), away = 4.6 * wide;
     camera.position.set(Math.sin(look.yaw) * away, 1.25 - look.pitch * away * 0.4, Math.cos(look.yaw) * away);
+    camera.position.x += Math.sin(s * 37) * 0.018 * press; camera.position.y += Math.sin(s * 43) * 0.018 * press; // the hull of nothing, shaking
     camera.lookAt(0, 1.15, 0);
     sky.position.copy(camera.position);
     const p = path(s, still);
-    return {visible: s > 0.25 && s < RIDE - 0.35, x: p.x, y: p.y, z: p.z, sit: 0, clean: false, spread: 0.35 + 0.45 * Math.max(0, Math.sin(s * 1.9)),
+    return {press, squeeze: press * Math.sin(s * 3.4), visible: s > 0.25 && s < RIDE - 0.35, x: p.x, y: p.y, z: p.z, sit: 0, clean: false, spread: 0.35 + 0.45 * Math.max(0, Math.sin(s * 1.9)),
       roll: (Math.sin(s * 0.95) * 0.6 + span(s, 5.5, 8) * TAU) * (reduced ? 0.2 : 1), flip: (span(s, 3, 4.6) + span(s, 8.6, 10.2)) * -TAU * (reduced ? 0 : 1)};
   }
 
