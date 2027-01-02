@@ -15,7 +15,7 @@ The lab for **Sophia**, a small ivory-and-navy fox: her character canon, animati
 
 | Experience | What it is | Status |
 | --- | --- | --- |
-| [Sophia in Somnium](experiences/waiting-room/) | Playable story: waiting room, origami void, launch, wormhole and a tesseract of endings | [Published prototype](https://indiolibanes.dev/somnium/) |
+| [Sophia in Somnium](experiences/waiting-room/) | Playable story in Portuguese, English and Italian: waiting room, origami void, launch, wormhole and a tesseract of endings | [Published prototype](https://indiolibanes.dev/somnium/) |
 | [Journey](experiences/journey/) | Night launch of the Eclipse Runner and passage by Saturn | Kept as source material for the next scene |
 
 ## Quick start
@@ -24,8 +24,27 @@ Use Node 22.12 or newer.
 
 ```sh
 cd experiences/waiting-room
-npm ci && npm run build   # then open dist/index.html
+npm ci && npm run build
+python3 -m http.server -d dist   # then open http://localhost:8000
 ```
+
+The page fetches its models, so opening `dist/index.html` from disk does not work. For a single file that does, run `npm run build:single` and open `dist/preview.html` (review only).
+
+## Models
+
+Sophia in Somnium ships five optimized derivatives (meshopt and WebP, textures up to 1024 px), about 7.8 MB in total:
+
+| File | Size | Loaded |
+| --- | --- | --- |
+| `sophia-mascot.glb` | 2.8 MB | With the page |
+| `sophia-astronaut.glb` | 2.6 MB | With the page |
+| `eclipse-runner.glb` | 0.6 MB | With the page |
+| `sophia-kitsune.glb` | 1.1 MB | When the flight or the rooms begin |
+| `sophia-anime.glb` | 0.7 MB | When the flight or the rooms begin |
+
+The build copies each one to `dist/assets/` under a content-hashed name, and it is served from the same origin as the page. Provenance and checksums are in the [asset manifest](experiences/waiting-room/assets/manifest.json). Their license status is still pending: the MIT license covers the code, not the models.
+
+Source GLBs stay outside Git.
 
 ## Built with
 
@@ -40,6 +59,7 @@ Three.js 0.188, esbuild (Sophia in Somnium), Vite (Journey), glTF Transform with
 | `experiments/saturn/` | Saturn flyby sampler, used by Journey. |
 | `tools/eclipse-runner/` | Script that builds the rocket. |
 | `assets/manifests/` | Template for asset manifests. |
+| `tests/` | Tests for the shared modules. |
 | `docs/` | [Character identity](docs/IDENTITY.md), [architecture](docs/ARCHITECTURE.md) and the [astronaut storyboard](docs/ASTRONAUT_SATURN_STORYBOARD.md). |
 
 ## Tests
