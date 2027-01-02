@@ -890,6 +890,7 @@ function writeCaption(el,text){
   el.replaceChildren(...(text?[span("sr",text.replaceAll("*","")),art]:[]));
 }
 function overlay(cap,veil=0,next=0,pale=false,alpha=1){
+  $("#chapter").hidden=true;
   $("#cap").style.opacity=alpha;
   writeCaption($("#cap"),cap); $("#cap").classList.toggle("pale",pale); $("#veil").style.opacity=veil; $("#next").style.opacity=next;
   $("#cap").style.color=pale?"#1d2a3a":""; $("#cap").style.textShadow=pale?"none":"";
@@ -1428,7 +1429,7 @@ function renderTess(){
   else tess.exhaust([],0);
   if(whole===1){
     lastAlbum??=makeAlbum(T,tess.scene);
-    lastAlbum(cam,epilogue(tessT-tessIn,reduced),reduced);
+    lastAlbum(cam,epilogue(tessT-tessIn,reduced),reduced,{PT:0,EN:1,IT:2}[L.flag]??0);
     try { r.render(tess.scene,cam); } finally { lastAlbum(cam,null,reduced); }
   } else r.render(tess.scene,cam);
   // each name sits under its door, or waits at the edge of the screen pointing to it
@@ -1466,7 +1467,7 @@ function knock(e){ if(mode!=="tess"||tessIn>=0||tessT<TESS.choose) return; const
   const hit_=tess.doors.findIndex((d)=>d.group.visible&&ray.intersectObject(d.picture).length);
   if(hit_>=0) pickRoom(hit_); else { tessNote=tessT; tessLocked=""; tessGoal=null; sfx("ting"); } }
 window.ejectTest=(id,after)=>{ startTess(id); const from=tessT; for(let k=0;k<Math.round(after*30);k++){ tessT+=1/30; tess.step(1/30,{f:0,s:0},look,null,opens); renderTess(); } paused=true; renderTess(); };
-window.tessTest=(t,o={})=>{ startTess(); tessT=t; tessHover=o.hover??null; if(o.look) Object.assign(look,o.look); if(o.door!==undefined) tess.home(o.door); paused=true; renderTess(); };
+window.tessTest=(t,o={})=>{ startTess(); tessT=t; tessHover=o.hover??null; if(o.look) Object.assign(look,o.look); if(o.door!==undefined) tess.home(o.door); if(o.inside!==undefined){ tessDoor=ROOMS.indexOf(o.inside); tessIn=t-(o.since??0); tess.home(tessDoor); } paused=true; renderTess(); };
 window.endingTest=(id,ids)=>{ if(ids) endings=new Set(ids); startTess(id); paused=true; finishRoom(id); };
 // ---------- the room of what is felt ----------
 const feeling=buildFeeling(T,{card});
@@ -1684,7 +1685,7 @@ function seated(t,h,{lookUp,lifting=0,mood={},turn=0.3}){
 }
 function readScene(t,dance=null){
   stage(3); useRig("flight"); strapIn(); reading.ascent(false);
-  const lookUp=dance&&t>8?1-dance.returnToPage:span(t,0,0.9)*(1-span(t,1,1.8))+span(t,3,3.5)*(1-span(t,4.3,4.9))+span(t,6,6.9);
+  const lookUp=dance&&t>8?span(t,8,9)*(1-span(t,31.5,33))+span(t,37.6,38.4):span(t,0,0.9)*(1-span(t,1,1.8))+span(t,3,3.5)*(1-span(t,4.3,4.9))+span(t,6,6.9);
   const lifting=span(t,4.9,5.5)*(1-span(t,5.6,6.2));
   const hips=seated(t,FACING,{lookUp,lifting,mood:{Curious:span(t,3,3.5)*(1-span(t,4.3,4.9)),Smile:span(t,6.4,7.4),Thoughtful:span(t,1.4,2)*(1-span(t,3,3.4))}});
   reading.paint(t); if(dance) $("#note").hidden=true; else note(t);
@@ -1692,15 +1693,15 @@ function readScene(t,dance=null){
   const tall=cam.aspect<1; // on a phone, keep her in the middle
   cam.position.set((tall?0.3:0.75)+drift*0.25,1.3,(tall?3.5:3.9)-drift*0.25); const aim=V(tall?0.46:1.25,hips.y+(tall?0.5:0.6),0);
   if(dance){
-    const windowShot=reduced?Number(t>=30):span(t,27,30);
-    cam.position.lerp(V(1.25,1.5,0.7),windowShot);
-    aim.lerp(V(1.25,1.3,-4),windowShot);
+    if(!tall) aim.y-=0.22; // leave the captions the floor, not her shoes
+    cam.position.lerp(V(1.25,1.5,-0.4),dance.window);
+    aim.lerp(V(1.25,1.3,-4),dance.window);
   }
   turnHead(aim,36);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   if(dance){
     album??=makeAlbum(T,reading.scene);
-    album(cam,dance,reduced);
+    album(cam,dance,reduced,{PT:0,EN:1,IT:2}[L.flag]??0);
     try { r.render(reading.scene,cam); } finally { album(cam,null,reduced); }
   } else r.render(reading.scene,cam);
 }
@@ -1781,10 +1782,11 @@ function renderFilm(t){
     readScene(t,frame);
     clearMem(); showTries(false); $("#count").hidden=true;
     $("#autocam").hidden=Math.abs(look.yaw)+Math.abs(look.pitch)<=0.02;
-    $("#hint").hidden=!(t>=25.6&&t<28); $("#hint").textContent=L.lookHint;
+    $("#hint").hidden=!(t>=45&&t<47.4); $("#hint").textContent=L.lookHint;
     $("#black").style.opacity=frame.black;
     overlay(frame.text,0,0,false,frame.alpha);
     $("#cap").dataset.voice="whisper";
+    const head=$("#chapter"); head.hidden=!frame.chapter; head.textContent=frame.chapter; head.style.opacity=frame.chapterAlpha;
     return;
   }
   const first=t<FILM.read;
@@ -2196,6 +2198,7 @@ function renderDreaming(){
   marks.forEach((x0,i)=>{ const v=line(t,x0,Math.min(x0+6.5,(marks[i+1]??end)-0.4)); if(v){cap=L.reverie[reverieId][i];a=v;} });
   overlay(cap,0,0,false,a); $("#hint").hidden=true;
 }
+window.danceTest=(t,o)=>{ enterRoom("orbit",true); P.t=t; paused=true; if(o) Object.assign(look,o); renderFilm(t); };
 window.reverieTest=async(id,t,o)=>{ await needSophias(); startDream(id); reverieT=t; if(o) Object.assign(look,o); paused=true; renderDreaming(); };
 
 // ---------- the soundtrack ----------
@@ -2210,7 +2213,7 @@ function cueFor(){
   if(mode==="feel"||mode==="feelEnd") return cueAt("clair",{volume:0.75});
   if(mode==="reverie"){ if(reverieId==="garden") return cueAt("clair",{shift:2,volume:0.9}); return reverieT<CONCERT.lead||reverieT>CONCERT.end-1.5?null:cueAt("winter",{from:Math.max(0,reverieT-CONCERT.lead-0.2),volume:1}); }
   if(mode==="sage") return sageId==="plato"?cueAt("prelude",{shift:-5,volume:0.9}):cueAt(sageId==="jung"?"gymnopedie":"arabesque",{shift:-3,volume:0.7});
-  if(mode==="film"||mode==="filmEnd") return visit==="orbit"?null:cueAt(P.t<FILM.read?"clair":"arabesque");
+  if(mode==="film"||mode==="filmEnd") return visit!=="orbit"?cueAt(P.t<FILM.read?"clair":"arabesque"):P.t<37?cueAt("clair",{volume:0.55}):P.t<42?null:cueAt("arabesque",{volume:0.75});
   if(mode==="hop"||mode==="wait"||mode==="board") return cueAt("gymnopedie",{shift:-3,volume:0.8});
   if(mode!=="cine"&&mode!=="end") return null;
   if(now<WEND){ if(now>=WAKE) return cueAt("gymnopedie",{shift:-3,volume:0.6}); return now<SCORE_AT?cueAt("gymnopedie",{volume:0.45}):null; } // the faint has its own cue
