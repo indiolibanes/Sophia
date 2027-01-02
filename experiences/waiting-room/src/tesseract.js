@@ -7,11 +7,11 @@ const span = (t, a, b) => { const k = clamp((t - a) / (b - a)); return k * k * (
 
 // seconds: the hypercube, the dive into it, and the moment a room can be chosen
 export const TESS = {dive: 3.4, inside: 5.8, choose: 6.4, fly: 1.5};
-export const ROOMS = ['waiting', 'orbit', 'deck', 'empty', 'feeling', 'piano', 'last', 'jung', 'augustine', 'plato', 'han'];
+export const ROOMS = ['waiting', 'orbit', 'deck', 'empty', 'feeling', 'piano', 'last', 'jung', 'augustine', 'plato', 'han', 'garden'];
 // where each open room hangs in the lattice; she has to fly to it
 // far apart: the dark between them has to be crossed
-const PLACES = [[-11.5, 1, -9], [13.5, 7.5, -19], [-10, -5.5, -22], [9.5, -4, -9], [3.8, 5.6, -17], [18, 0, -31], [0, 2.1, -5.5], [-21, 3.5, -26], [10, -7, -33], [-8, 9.5, -31], [6.5, 0.5, -24]];
-const SIZE = {waiting: 1.5, orbit: 1.9, deck: 1.9, empty: 1.5, feeling: 2, piano: 2, jung: 2.4, augustine: 2.4, plato: 7, han: 1.8};
+const PLACES = [[-11.5, 1, -9], [13.5, 7.5, -19], [-10, -5.5, -22], [9.5, -4, -9], [3.8, 5.6, -17], [18, 0, -31], [0, 2.1, -5.5], [-21, 3.5, -26], [10, -7, -33], [-8, 9.5, -31], [6.5, 0.5, -24], [-5.5, 5.8, -14]];
+const SIZE = {waiting: 1.5, orbit: 1.9, deck: 1.9, empty: 1.5, feeling: 2, piano: 2, jung: 2.4, augustine: 2.4, plato: 7, han: 1.8, garden: 2.1};
 const BOUNDS = [['x', -22, 22], ['y', -9.5, 13], ['z', -44, 4]];
 const HOME = [0, 0.6, 1.6];
 
@@ -359,6 +359,13 @@ export function buildTesseract(T, {card, emblem}) {
       for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + 0.2, x = 128 + Math.cos(a) * 96, y = 150 + Math.sin(a) * 108; c.beginPath(); c.moveTo(128, 150); c.quadraticCurveTo(128 + Math.cos(a + 0.5) * 54, 150 + Math.sin(a + 0.5) * 60, x, y); c.stroke(); c.beginPath(); c.arc(x, y, 6, 0, TAU); c.fillStyle = '#ffd9a8'; c.fill(); }
       c.fillStyle = '#ff7a68'; c.beginPath(); c.moveTo(128, 186); c.bezierCurveTo(62, 146, 84, 96, 128, 128); c.bezierCurveTo(172, 96, 194, 146, 128, 186); c.fill();
     },
+    garden(c) { // an arch of roses over a path, and a small white fox on it
+      c.strokeStyle = '#8fd07a'; c.lineWidth = 10; c.beginPath(); c.moveTo(48, 268); c.lineTo(48, 150); c.arc(128, 150, 80, Math.PI, TAU); c.lineTo(208, 268); c.stroke();
+      c.fillStyle = '#ff9db8'; for (let i = 0; i <= 10; i++) { const a = Math.PI + i * Math.PI / 10; c.beginPath(); c.arc(128 + Math.cos(a) * 80, 150 + Math.sin(a) * 80, i % 2 ? 9 : 13, 0, TAU); c.fill(); }
+      c.fillStyle = '#f7f1ff'; c.beginPath(); c.ellipse(132, 232, 34, 20, 0, 0, TAU); c.fill(); c.beginPath(); c.arc(98, 212, 16, 0, TAU); c.fill(); c.beginPath(); c.moveTo(86, 202); c.lineTo(88, 180); c.lineTo(100, 198); c.lineTo(112, 180); c.lineTo(112, 204); c.fill();
+      c.strokeStyle = '#8fd8ff'; c.lineWidth = 11; c.beginPath(); c.moveTo(164, 228); c.quadraticCurveTo(200, 210, 186, 178); c.stroke();
+      c.fillStyle = '#e6d7c3'; for (const [x, y, r] of [[128, 272, 30], [102, 294, 22], [156, 296, 24]]) { c.beginPath(); c.ellipse(x, y, r, 8, 0, 0, TAU); c.fill(); }
+    },
     piano(c) {
       c.fillStyle = '#f4efe2'; c.beginPath(); c.moveTo(48, 214); c.lineTo(48, 110); c.bezierCurveTo(70, 60, 150, 70, 156, 130); c.bezierCurveTo(162, 172, 220, 150, 212, 214); c.fill();
       c.fillRect(56, 214, 12, 56); c.fillRect(190, 214, 12, 56);
@@ -366,7 +373,7 @@ export function buildTesseract(T, {card, emblem}) {
       c.fillStyle = '#ffd27f'; c.beginPath(); c.moveTo(150, 60); c.lineTo(214, 34); c.lineTo(188, 82); c.lineTo(178, 66); c.fill();
     },
   };
-  const backs = {waiting: ['#e8dcc4', '#8f7a58'], orbit: ['#2a3568', '#0c1028'], deck: ['#3a2a58', '#140e28'], empty: ['#1b1740', '#08061a'], feeling: ['#3a1430', '#12061a'], piano: ['#4a1f45', '#160a1e'], last: ['#4a3a10', '#140f04'], jung: ['#2a1a4a', '#0c0818'], augustine: ['#43240f', '#140a05'], plato: ['#2a2c44', '#0a0a14'], han: ['#1c1c22', '#08080a']};
+  const backs = {waiting: ['#e8dcc4', '#8f7a58'], orbit: ['#2a3568', '#0c1028'], deck: ['#3a2a58', '#140e28'], empty: ['#1b1740', '#08061a'], feeling: ['#3a1430', '#12061a'], piano: ['#4a1f45', '#160a1e'], last: ['#4a3a10', '#140f04'], jung: ['#2a1a4a', '#0c0818'], augustine: ['#43240f', '#140a05'], plato: ['#2a2c44', '#0a0a14'], han: ['#1c1c22', '#08080a'], garden: ['#5b4a8a', '#241a3e']};
   const doors = ROOMS.map((id) => {
     const group = new T.Group(); scene.add(group);
     const map = card(256, 320, (c) => {

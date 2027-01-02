@@ -49,5 +49,39 @@
     "license_status": "PENDING",
     "qa_status": "PENDING",
     "approved_for_publication": false
+  },
+  {
+    "id": "sophia.waiting-room.anime",
+    "revision": "R1",
+    "file": "sophia-anime.glb",
+    "sha256": "1cdce462113425ed07f76f8392db04a300ac2e646cc65c4d5db88b72d18d396f",
+    "bytes": 652456,
+    "format": "glb",
+    "source": {
+      "file": "Sophia_anime_v1.8.glb",
+      "sha256": "c909243dafa26e8453829e8b599126f016d4781a749f5c36bba59348d0f56ceb"
+    },
+    "transformation": "Animations removed, simplified, WebP textures up to 1024 px, meshopt. Rebuilt with tools/prepare-dream-assets.mjs.",
+    "distribution": "private",
+    "license_status": "PENDING",
+    "qa_status": "PENDING",
+    "approved_for_publication": false
+  },
+  {
+    "id": "sophia.waiting-room.kitsune",
+    "revision": "R1",
+    "file": "sophia-kitsune.glb",
+    "sha256": "2d1f2b407e6fc0cd5ad84c7ed2ebaa48c69b94237400f89cc4068bf25d4e0b45",
+    "bytes": 1117876,
+    "format": "glb",
+    "source": {
+      "file": "Sophia_kitsune_v4_4.glb",
+      "sha256": "aa197a47e385d4902a5e9bc1b3a2d25e0ceefcd22b08b7d44bf065d5b9716eea"
+    },
+    "transformation": "Walk and idle clips only, facial shapes, flames and aura removed, simplified, WebP textures up to 1024 px, meshopt. Rebuilt with tools/prepare-dream-assets.mjs.",
+    "distribution": "private",
+    "license_status": "PENDING",
+    "qa_status": "PENDING",
+    "approved_for_publication": false
   }
 ]
