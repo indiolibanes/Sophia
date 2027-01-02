@@ -24,15 +24,3 @@ jobs:
       - name: Journey
         working-directory: experiences/journey
         run: npm ci && npm test && npm run build
-      - name: Build the standalone Somnium review
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/somnium-last-dance'
-        working-directory: experiences/waiting-room
-        run: |
-          npm run build:single
-          sed -i 's|<title>|<script>location.hash="last-dance"</script><title>|' dist/preview.html
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/somnium-last-dance'
-        with:
-          name: Sophia-Last-Dance
-          path: experiences/waiting-room/dist/preview.html
-          retention-days: 7
